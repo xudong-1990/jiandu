@@ -18,6 +18,34 @@ npm start
 > env -u ELECTRON_RUN_AS_NODE -u NODE_OPTIONS npm start
 > ```
 
+## 界面预览
+
+编辑区按块原位渲染，标题、列表、公式、表格均可直接编辑，无需在源码与预览之间来回切换。
+
+![主界面与大纲](docs/screenshots/01-main.png)
+
+数学公式（行内与独立块）：
+
+![数学公式](docs/screenshots/02-math.png)
+
+代码块与表格渲染：
+
+![代码块与表格](docs/screenshots/03-table-code.png)
+
+内置主题，可跟随系统明暗：
+
+![暗色主题](docs/screenshots/04-dark-theme.png)
+
+偏好设置（常规页含语言切换：跟随系统 / 简体中文 / English）：
+
+![偏好设置](docs/screenshots/05-preferences.png)
+
+左下角按钮或 `Ctrl+/` 切换到源码模式：
+
+![源码模式](docs/screenshots/06-source-mode.png)
+
+> 以上截图由 `scripts/capture-screenshots.cjs` 从应用实际界面生成，使用内置示例文档，不含任何本机路径或个人数据。
+
 ## 交付方式
 
 同一份渲染层源码可以通过两条构建路径交付：
