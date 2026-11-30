@@ -3,6 +3,16 @@
 > 本文件记录已推送到 GitHub 的变更，按时间倒序排列。
 > 每次修改经确认后，由 WorkBuddy 自动追加一条并随代码一同提交。
 
+## 2026-11-30 · 发布 v0.1.0 Windows 安装包
+
+- **提交**：基于标签 `v0.1.0`（`a3fe41a`）发布。
+- **变更**：
+  - GitHub 仓库 `xudong-1990/jiandu` 改为 Public，公众可访问源码与下载安装包。
+  - 创建 Release「简牍 Jiandu v0.1.0（Windows 安装包）」，上传 `Jiandu-0.1.0.exe`（78,534,848 字节）。
+  - 安装包 SHA-256：`eabd04a3310443fb74e991f7f8f0e2f4b1955af22c4749508f39fa037f77aacf`，与 GitHub 资产 digest 一致。
+- **验证**：不带 Token 的公开 API 返回 `private: false`；Release 页面公开可见；资产状态 `uploaded`，大小与哈希均一致。
+- **地址**：https://github.com/xudong-1990/jiandu/releases/tag/v0.1.0
+
 ## 2026-11-30 · 建立「确认后提交」工作流
 
 - **提交**：本条即建立工作流的提交（`docs: add Chinese CHANGELOG and post-confirmation commit workflow`）
