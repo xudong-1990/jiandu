@@ -3,6 +3,15 @@
 > 本文件记录已推送到 GitHub 的变更，按时间倒序排列。
 > 每次修改经确认后，由 WorkBuddy 自动追加一条并随代码一同提交。
 
+## 2026-11-30 · 修复多行 Markdown 粘贴不渲染
+
+- **提交**：本轮改动。
+- **变更**：
+  - 根因：`insertPastedText` 对任何纯文本都走 `execCommand('insertText')`，把整段 Markdown 塞进当前块、换行全丢，源码粘成一行（如 `# # 一级标题正文段落...`），因此标题/表格/代码块都不渲染。
+  - `editor.js` 新增 `_looksLikeMarkdownPaste`（标题/围栏/公式/表格分隔行任一即判定，列表/引用需两行）与 `_insertMarkdownPaste`（作为文档源插入并 `renderAll` 重新解析）。代码块、公式块、表格 CSV 等既有粘贴路径优先，不受影响。
+  - 新增 `scripts/verify-paste-markdown.cjs`：覆盖标题/列表/表格/代码块/源码保留/单行文本回归，8 项断言。
+- **验证**：`verify-paste-markdown` 8/8 通过；中文长文档（标题+表格+代码块+引用+粗体）粘贴后 10 块正确渲染、大纲 2 项；`verify-paste-isolation` 4/4、`verify-p0-toc-footnote` 10/10、`verify-p2-table` 6/6、`verify-p0-prefs` 17/17 通过。
+
 ## 2026-11-30 · README 增加界面截图
 
 - **提交**：本轮改动（将与提交一同推送）。

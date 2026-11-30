@@ -375,8 +375,58 @@ class Editor {
       this.renderAll();
       return true;
     }
+    // 多行 Markdown 粘贴：Typora 会把带块级标记的整段文本解析成标题/表格/代码块，
+    // execCommand('insertText') 只会把它们塞进当前块、换行全丢（源码粘成一行）。
+    // 这里在写入前识别块级结构，改为作为文档源插入并整体重渲染。
+    if (this._looksLikeMarkdownPaste(text)) {
+      return this._insertMarkdownPaste(text, blockEl);
+    }
     document.execCommand('insertText', false, text);
     return false;
+  }
+
+  /**
+   * 多行文本是否像"成段的 Markdown 源"。
+   * 强标记（标题/围栏/公式块/表格分隔行）出现一次即认定；
+   * 列表/引用属纯文本也常见的标记，需累计两次才认定，避免误伤日志/邮件粘贴。
+   */
+  _looksLikeMarkdownPaste(text) {
+    if (typeof text !== 'string' || !/\n/.test(text)) return false;
+    const lines = text.split(/\r?\n/);
+    let strong = 0, soft = 0;
+    for (const line of lines) {
+      if (/^\s{0,3}#{1,6}\s/.test(line) ||            // # 标题
+          /^\s{0,3}(?:```|~~~)/.test(line) ||          // 代码围栏
+          /^\s{0,3}\$\$\s*$/.test(line) ||             // 独立公式块
+          /^\s{0,3}\|?\s*:?-{3,}:?\s*\|/.test(line)) { // 表格分隔行 | --- |
+        strong++;
+      } else if (/^\s{0,3}(?:[-+*]|\d+[.)])\s+/.test(line) || // 列表
+                 /^\s{0,3}>\s?/.test(line)) {                  // 引用
+        soft++;
+      }
+      if (strong >= 1 || soft >= 2) return true;
+    }
+    return false;
+  }
+
+  /** 把整段 Markdown 源插入当前文档并重新解析成块 */
+  _insertMarkdownPaste(text, blockEl) {
+    const normalized = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+    let idx = blockEl ? Number(blockEl.dataset.index) : -1;
+    if (!Number.isInteger(idx) || idx < 0) {
+      const caret = this._getCaret();
+      idx = caret ? caret.index : this.blocks.length - 1;
+    }
+    idx = Math.max(0, Math.min(idx, this.blocks.length - 1));
+    const parts = this.blocks.map((b) => b.src);
+    const cur = String(parts[idx] || '');
+    if (!cur.trim()) parts[idx] = normalized;      // 光标在空块：直接用它承载
+    else parts.splice(idx + 1, 0, normalized);     // 否则插到当前块之后
+    this.source = parts.join('\n\n');
+    this.renderAll();
+    const target = Math.min(idx + (cur.trim() ? 1 : 0), this.blocks.length - 1);
+    this._setCaret({ index: Math.max(0, target), offset: 0 });
+    return true;
   }
 
   /** 切换模式/保存前收起图片源码编辑态 */
