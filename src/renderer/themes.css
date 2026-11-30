@@ -14,7 +14,7 @@
   --app-muted: #777777;
   --editor-font: "Segoe UI", "Microsoft YaHei", sans-serif;
   --editor-line-height: 1.75;
-  --editor-max-width: 900px;
+  --editor-max-width: 860px;
   --editor-pad-top: 40px;
   --editor-pad-x: 56px;
   --editor-pad-bottom: 120px;
@@ -131,7 +131,7 @@ body[data-theme="light"] {
   --accent: #2c6fbd;
   --code-bg: #f8f8f8;
   --table-zebra-bg: #f8f8f8;
-  --editor-max-width: 900px;
+  --editor-max-width: 860px;
 }
 
 /* Whitey：Typora 默认纸张风格，衬线正文、居中标题、h2 短横线 */
@@ -429,6 +429,34 @@ body[data-theme="dark"] {
   --hl-variable: #ffa657;
   --hl-operator: #ff7b72;
   --hl-meta: #8b949e;
+}
+
+/* ---- 正文宽度响应式 ----
+ * 按各参考主题在宽屏下逐级放宽正文栏，窄屏保持基准值。
+ * github/light    860 → 1024(≥1400) → 1200(≥1800)
+ * whitey          960 → 1100(≥1400)
+ * newsprint       860 → 914 (≥1400)   （参考主题基准 40em≈640，此处保留 860 以免观感突变）
+ * pixyll          914 → 1100(≥1400) → 1200(≥1700)
+ * night           914 → 1024(≥1400) → 1200(≥1800)
+ * dark            860 → 1024(≥1400) → 1200(≥1800)（无对应参考主题，跟随 night 节奏）
+ */
+@media only screen and (min-width: 1400px) {
+  body[data-theme="github"],
+  body[data-theme="light"] { --editor-max-width: 1024px; }
+  body[data-theme="whitey"] { --editor-max-width: 1100px; }
+  body[data-theme="newsprint"] { --editor-max-width: 914px; }
+  body[data-theme="pixyll"] { --editor-max-width: 1100px; }
+  body[data-theme="night"],
+  body[data-theme="dark"] { --editor-max-width: 1024px; }
+}
+@media only screen and (min-width: 1700px) {
+  body[data-theme="pixyll"] { --editor-max-width: 1200px; }
+}
+@media only screen and (min-width: 1800px) {
+  body[data-theme="github"],
+  body[data-theme="light"],
+  body[data-theme="night"],
+  body[data-theme="dark"] { --editor-max-width: 1200px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
