@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-themes-verify",
+  "version": "1.0.0",
+  "main": "../verify-p2-themes.cjs"
+}

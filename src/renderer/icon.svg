@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#294752"/>
+      <stop offset="0.55" stop-color="#1D343D"/>
+      <stop offset="1" stop-color="#13252D"/>
+    </linearGradient>
+    <linearGradient id="slip" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FBF1D9"/>
+      <stop offset="0.72" stop-color="#F0E1BE"/>
+      <stop offset="1" stop-color="#DDC69C"/>
+    </linearGradient>
+    <linearGradient id="cord" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D5A45F"/>
+      <stop offset="1" stop-color="#A87339"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 底色：深墨色圆角方 -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#12242C"/>
+  <rect x="26" y="26" width="460" height="460" rx="99" fill="url(#bg)" stroke="#3D5D68" stroke-width="4"/>
+
+  <!-- 竹简：四片竖排简牍，顶端错落 -->
+  <g>
+    <rect x="116" y="124" width="58" height="284" rx="26" fill="url(#slip)"/>
+    <rect x="182" y="104" width="58" height="304" rx="26" fill="url(#slip)"/>
+    <rect x="248" y="112" width="58" height="296" rx="26" fill="url(#slip)"/>
+    <rect x="314" y="130" width="58" height="278" rx="26" fill="url(#slip)"/>
+    <g fill="#C8AC7C" opacity="0.55">
+      <rect x="164" y="150" width="7" height="234" rx="3.5"/>
+      <rect x="230" y="128" width="7" height="256" rx="3.5"/>
+      <rect x="296" y="136" width="7" height="248" rx="3.5"/>
+      <rect x="362" y="154" width="7" height="230" rx="3.5"/>
+    </g>
+  </g>
+
+  <!-- 简上墨迹：短横笔 -->
+  <g stroke="#2E434C" stroke-width="11" stroke-linecap="round">
+    <path d="M132 170h32 M132 214h26 M132 258h34 M132 302h24"/>
+    <path d="M198 152h30 M198 196h34 M198 240h26 M198 284h32 M198 328h24"/>
+    <path d="M264 160h26 M264 204h34 M264 248h24 M264 292h32"/>
+    <path d="M330 178h30 M330 222h24 M330 266h34 M330 310h26"/>
+  </g>
+
+  <!-- 编绳：两道横向束线 -->
+  <rect x="102" y="186" width="300" height="24" rx="12" fill="url(#cord)"/>
+  <rect x="102" y="210" width="300" height="5" rx="2.5" fill="#7E5528" opacity="0.55"/>
+  <rect x="102" y="318" width="300" height="24" rx="12" fill="url(#cord)"/>
+  <rect x="102" y="342" width="300" height="5" rx="2.5" fill="#7E5528" opacity="0.55"/>
+
+  <!-- 朱印：右下角落款 -->
+  <rect x="324" y="352" width="92" height="92" rx="16" fill="#C74838"/>
+  <rect x="332" y="360" width="76" height="76" rx="11" fill="none" stroke="#F7ECD4" stroke-width="4" opacity="0.9"/>
+  <g stroke="#F7ECD4" stroke-width="7" stroke-linecap="round" opacity="0.95">
+    <path d="M347 378h36 M365 378v50 M347 403h36 M347 428h36"/>
+  </g>
+</svg>

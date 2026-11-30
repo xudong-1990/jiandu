@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-paste-isolation-verify",
+  "version": "1.0.0",
+  "main": "../verify-paste-isolation.cjs"
+}

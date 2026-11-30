@@ -1,0 +1,98 @@
+{
+  "name": "jiandu",
+  "version": "0.1.0",
+  "description": "简牍 Jiandu - a learning-only reconstruction of core Markdown editor features, built from static REA evidence.",
+  "main": "src/main/main.js",
+  "private": true,
+  "author": "简牍 Jiandu",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --enable-logging",
+    "dev:web": "vite",
+    "build:web": "vite build",
+    "build:icons": "node scripts/generate-icons.js",
+    "preview:web": "vite preview --port 4173",
+    "dist:win": "npm run build:web && cross-env ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ electron-builder --win",
+    "dist:mac": "npm run build:web && cross-env ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ electron-builder --mac",
+    "dist:linux": "npm run build:web && cross-env ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ electron-builder --linux"
+  },
+  "build": {
+    "appId": "com.jiandu.editor",
+    "productName": "简牍 Jiandu",
+    "artifactName": "Jiandu-${version}.${ext}",
+    "icon": "build/icon.png",
+    "electronDownload": {
+      "mirror": "https://npmmirror.com/mirrors/electron/"
+    },
+    "electronDist": "node_modules/electron/dist",
+    "fileAssociations": [
+      {
+        "ext": [
+          "md",
+          "markdown",
+          "mmd",
+          "mkd",
+          "mdx",
+          "txt",
+          "text"
+        ],
+        "name": "Markdown Document",
+        "description": "Markdown 文档"
+      }
+    ],
+    "directories": {
+      "output": "../md-editor-release"
+    },
+    "afterPack": "scripts/after-pack.cjs",
+    "files": [
+      "src/main/**/*",
+      "src/renderer/**/*",
+      "src/worker/**/*",
+      "vendor/**/*",
+      "build/icon.ico",
+      "package.json",
+      "!node_modules/highlight.js/es/**",
+      "!node_modules/highlight.js/styles/**",
+      "!node_modules/highlight.js/scss/**",
+      "!node_modules/highlight.js/types/**",
+      "!node_modules/highlight.js/*.md"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "displayLanguageSelector": true,
+      "installerLanguages": ["zh_CN", "en_US"],
+      "language": "2052",
+      "include": "build/installer.nsh",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  },
+  "dependencies": {
+    "chokidar": "^3.6.0",
+    "fs-extra": "^11.2.0",
+    "highlight.js": "^11.9.0",
+    "iconv-lite": "^0.7.3",
+    "markdown-it": "^14.1.0",
+    "markdown-it-anchor": "^9.0.1",
+    "turndown": "^7.2.5"
+  },
+  "devDependencies": {
+    "cross-env": "^7.0.3",
+    "electron": "^28.3.3",
+    "electron-builder": "^26.18.0",
+    "sharp": "^0.35.5",
+    "vite": "^8.3.8"
+  }
+}

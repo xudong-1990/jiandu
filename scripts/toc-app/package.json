@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-toc-verify",
+  "version": "1.0.0",
+  "main": "../verify-p0-toc-footnote.cjs"
+}

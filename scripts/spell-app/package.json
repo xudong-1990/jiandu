@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-spell-verify",
+  "version": "1.0.0",
+  "main": "../verify-p2-spellcheck.cjs"
+}

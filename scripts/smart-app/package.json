@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-smart-verify",
+  "version": "1.0.0",
+  "main": "../verify-p2-smart-typing.cjs"
+}

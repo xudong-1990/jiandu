@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>简牍 Jiandu</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="alternate icon" href="favicon.ico" sizes="any">
+  <link rel="stylesheet" href="themes.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <nav id="menubar" aria-label="主菜单" data-i18n-aria="主菜单"></nav>
+
+  <div id="layout">
+    <aside id="sidebar">
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab active" data-tab="outline" data-i18n="大纲"></button>
+        <button class="sidebar-tab" data-tab="files" data-i18n="文件" data-i18n-ns="tab"></button>
+      </div>
+      <div id="tab-outline" class="tab-panel">
+        <div id="outline"></div>
+      </div>
+      <div id="tab-files" class="tab-panel" hidden>
+        <div class="quick-open">
+          <input id="quick-input" type="text" placeholder="快速打开文件（文件名搜索）" data-i18n-placeholder="快速打开文件（文件名搜索）" />
+          <div id="quick-results"></div>
+        </div>
+        <div class="content-search">
+          <input id="content-search-input" type="text" placeholder="全文搜索（当前文件夹）" data-i18n-placeholder="全文搜索（当前文件夹）" />
+          <button type="button" id="content-search-btn" data-i18n="搜索"></button>
+        </div>
+        <div id="content-search-results"></div>
+        <div class="tree-section-title" data-i18n="文件树"></div>
+        <div id="file-tree"></div>
+      </div>
+    </aside>
+    <div id="sidebar-resizer" title="拖动调整侧边栏宽度（拖到最窄可收起）" data-i18n-title="拖动调整侧边栏宽度（拖到最窄可收起）"></div>
+
+    <main id="content">
+      <!-- 预览模式：块级所见即所得编辑区 -->
+      <div id="editor" spellcheck="false" aria-label="Markdown 编辑区"></div>
+      <!-- 源码模式：直接编辑 Markdown 源 -->
+      <textarea id="source-view" spellcheck="false" hidden aria-label="Markdown 源码"></textarea>
+    </main>
+  </div>
+
+  <footer id="statusbar">
+    <button id="btn-outline" title="显示 / 隐藏侧边栏（Ctrl+Shift+L）" data-i18n-title="显示 / 隐藏侧边栏（Ctrl+Shift+L）" aria-label="切换侧边栏" data-i18n-aria="切换侧边栏">‹</button>
+    <button id="btn-mode" title="切换源码 / 预览" data-i18n-title="切换源码 / 预览" data-i18n="源码"></button>
+    <button id="btn-spell" title="拼写检查（英文）" data-i18n-title="拼写检查（英文）" aria-label="切换拼写检查" data-i18n-aria="切换拼写检查">ABC<span class="spell-mark">✓</span></button>
+    <span id="mode-label" data-i18n="预览模式"></span>
+    <span id="status-stats" class="status-stats" title="字数 · 字符 · 行数 · 阅读时间" data-i18n-title="字数 · 字符 · 行数 · 阅读时间" data-i18n="0 字 · 0 字符 · 0 行"></span>
+    <span id="status-selection" class="status-selection" hidden></span>
+  </footer>
+  <button id="focus-exit" type="button" hidden data-i18n="退出专注模式 (Esc)"></button>
+
+  <!-- 偏好设置：图像页按 Typora Preferences 的选项实现 -->
+  <div id="preferences-modal" class="modal-overlay" hidden>
+    <div class="modal-dialog pref-dialog" role="dialog" aria-modal="true" aria-label="偏好设置" data-i18n-aria="偏好设置">
+      <div class="modal-header" data-i18n="偏好设置"></div>
+      <div class="pref-body">
+        <div class="pref-nav">
+          <button type="button" data-pref-nav="general" data-i18n="常规"></button>
+          <button type="button" data-pref-nav="editor" data-i18n="编辑器"></button>
+          <button type="button" data-pref-nav="markdown">Markdown</button>
+          <button type="button" data-pref-nav="image" class="active" data-i18n="图像"></button>
+          <button type="button" data-pref-nav="export" data-i18n="导出"></button>
+          <button type="button" data-pref-nav="appearance" data-i18n="外观"></button>
+        </div>
+        <div class="pref-panels">
+          <div class="pref-nav-notice" id="pref-nav-notice"></div>
+          <div class="pref-panel" data-pref-panel="image">
+            <h3 data-i18n="插入图片时…"></h3>
+            <label class="pref-row" for="image-save-location">
+              <span data-i18n="保存位置"></span>
+              <select id="image-save-location">
+                <option value="" data-i18n="无特殊处理（保存到用户图片目录）"></option>
+                <option value="folder" data-i18n="复制图片到当前文件夹（./）"></option>
+                <option value="per-file-assert" data-i18n="复制图片到 ./${filename}.assets"></option>
+                <option value="custom" data-i18n="复制图片到自定义文件夹"></option>
+                <option value="upload" data-i18n="上传图片"></option>
+              </select>
+            </label>
+            <div class="pref-row" id="image-custom-row" hidden>
+              <span data-i18n="自定义路径"></span>
+              <div class="pref-inline">
+                <input id="image-custom-path" type="text" spellcheck="false" value="./${filename}" />
+                <button type="button" class="pref-mini" id="image-select-folder" title="选择文件夹" data-i18n-title="选择文件夹">…</button>
+                <button type="button" class="pref-mini" id="image-reset-folder" title="恢复默认" data-i18n-title="恢复默认">↺</button>
+              </div>
+            </div>
+            <div class="pref-error" id="image-path-error"></div>
+            <div class="pref-hint"><span data-i18n="路径以 ./ 或 ../ 开头表示相对当前文档；也支持绝对路径。${filename} 代表当前文档名。默认目录："></span><code id="image-default-dir"></code></div>
+            <label class="pref-check"><input id="image-apply-local" type="checkbox" checked /><span data-i18n="将上述规则应用到本地图片"></span></label>
+            <label class="pref-check"><input id="image-apply-web" type="checkbox" /><span data-i18n="将上述规则应用到网络图片"></span></label>
+            <label class="pref-check"><input id="image-relative" type="checkbox" /><span data-i18n="尽可能使用相对路径"></span></label>
+            <label class="pref-check"><input id="image-allow-upload" type="checkbox" checked /><span data-i18n="根据 YAML 设置允许自动上传图片"></span></label>
+            <label class="pref-check"><input id="image-escape-url" type="checkbox" /><span data-i18n="插入时自动转义图片 URL（空格转 %20）"></span></label>
+            <h3 data-i18n="图片上传"></h3>
+            <label class="pref-row" for="image-uploader">
+              <span data-i18n="上传服务"></span>
+              <select id="image-uploader">
+                <option value="" data-i18n="不使用"></option>
+                <option value="custom" data-i18n="自定义命令"></option>
+              </select>
+            </label>
+            <div class="pref-row" id="image-upload-command-row" hidden>
+              <span data-i18n="上传命令"></span>
+              <input id="image-upload-command" type="text" spellcheck="false" placeholder="例如：picgo u 或 node upload.js {file}" data-i18n-placeholder="例如：picgo u 或 node upload.js {file}" />
+            </div>
+            <div class="pref-inline pref-upload-test">
+              <button type="button" class="modal-btn cancel" id="image-upload-test" data-i18n="测试上传"></button>
+              <span id="image-upload-test-result"></span>
+            </div>
+          </div>
+          <!-- 常规 -->
+          <div class="pref-panel" data-pref-panel="general" hidden>
+            <h3 data-i18n="语言设置"></h3>
+            <label class="pref-row" for="general-language"><span data-i18n="语言"></span>
+              <select id="general-language">
+                <option value="system" data-i18n="跟随系统（中文 / English）"></option>
+                <option value="zh-CN" data-i18n="简体中文"></option>
+                <option value="en-US" data-i18n="英文 (English)"></option>
+              </select></label>
+            <p class="pref-hint" data-i18n="更改语言后界面立即生效。"></p>
+            <h3 data-i18n="窗口与字体"></h3>
+            <label class="pref-row" for="general-font-size"><span data-i18n="编辑区字号"></span>
+              <input id="general-font-size" type="number" min="12" max="28" step="1" value="14" /></label>
+            <label class="pref-row" for="general-reading-speed"><span data-i18n="阅读速度（字/分钟）"></span>
+              <input id="general-reading-speed" type="number" min="50" max="2000" step="10" value="300" /></label>
+            <label class="pref-row" for="general-default-tab"><span data-i18n="启动时显示侧栏"></span>
+              <select id="general-default-tab">
+                <option value="outline" data-i18n="大纲视图"></option>
+                <option value="files" data-i18n="文件树"></option>
+              </select></label>
+            <h3 data-i18n="启动选项"></h3>
+            <label class="pref-row" for="general-on-launch"><span data-i18n="启动时"></span>
+              <select id="general-on-launch">
+                <option value="new" data-i18n="打开新文件（欢迎页）"></option>
+                <option value="restore" data-i18n="重新打开上次使用的文件"></option>
+              </select></label>
+            <h3 data-i18n="保存与恢复"></h3>
+            <label class="pref-check"><input id="general-auto-save" type="checkbox" checked /><span data-i18n="启用自动保存草稿"></span></label>
+            <label class="pref-row" for="general-auto-save-interval"><span data-i18n="草稿保存间隔（秒）"></span>
+              <input id="general-auto-save-interval" type="number" min="5" max="600" step="5" value="30" /></label>
+            <label class="pref-check"><input id="general-save-on-switch" type="checkbox" checked /><span data-i18n="切换文件时自动保存草稿"></span></label>
+            <label class="pref-check"><input id="general-recover-drafts" type="checkbox" checked /><span data-i18n="启动时提示恢复未保存草稿"></span></label>
+            <label class="pref-row" for="general-encoding"><span data-i18n="新建文档编码"></span>
+              <select id="general-encoding">
+                <option value="utf-8">UTF-8</option>
+                <option value="utf-8-bom" data-i18n="UTF-8 (含 BOM)"></option>
+                <option value="gb18030">GB18030 / GBK</option>
+                <option value="utf-16le">UTF-16 LE</option>
+                <option value="utf-16be">UTF-16 BE</option>
+                <option value="big5">Big5</option>
+              </select></label>
+            <label class="pref-row" for="general-line-ending"><span data-i18n="默认换行符"></span>
+              <select id="general-line-ending">
+                <option value="auto" data-i18n="跟随系统"></option>
+                <option value="lf">Unix (LF)</option>
+                <option value="crlf">Windows (CRLF)</option>
+              </select></label>
+          </div>
+          <!-- 编辑器 -->
+          <div class="pref-panel" data-pref-panel="editor" hidden>
+            <h3 data-i18n="编辑行为"></h3>
+            <label class="pref-check"><input id="editor-spell-check" type="checkbox" /><span data-i18n="启用拼写检查（英文）"></span></label>
+            <label class="pref-check"><input id="editor-typewriter" type="checkbox" /><span data-i18n="打字机模式（光标保持屏幕中央）"></span></label>
+            <label class="pref-check"><input id="editor-statusbar" type="checkbox" checked /><span data-i18n="显示状态栏"></span></label>
+            <label class="pref-check"><input id="editor-show-source-on-focus" type="checkbox" checked /><span data-i18n="聚焦时显示当前块的 Markdown 源码"></span></label>
+            <label class="pref-check"><input id="editor-emoji-autocomplete" type="checkbox" /><span data-i18n="Emoji 自动完成（输入 :smile: 触发）"></span></label>
+            <h3 data-i18n="自动配对"></h3>
+            <label class="pref-check"><input id="editor-auto-pair" type="checkbox" checked /><span data-i18n="括号与引号自动配对"></span></label>
+            <label class="pref-check"><input id="editor-auto-pair-md" type="checkbox" checked /><span data-i18n="Markdown 字符自动配对（* _ ` ~ $）"></span></label>
+            <label class="pref-row" for="editor-indent-size"><span data-i18n="列表缩进（空格数）"></span>
+              <input id="editor-indent-size" type="number" min="1" max="8" step="1" value="2" /></label>
+            <h3 data-i18n="复制行为"></h3>
+            <label class="pref-check"><input id="editor-copy-md-source" type="checkbox" /><span data-i18n="纯文本复制时复制 Markdown 源码"></span></label>
+            <label class="pref-check"><input id="editor-smart-punct" type="checkbox" /><span data-i18n="智能标点（-- 转 –，--- 转 —）"></span></label>
+          </div>
+          <!-- Markdown -->
+          <div class="pref-panel" data-pref-panel="markdown" hidden>
+            <h3 data-i18n="语法支持"></h3>
+            <p class="pref-hint" data-i18n="下列语法开关保存后需重新打开文档生效。"></p>
+            <label class="pref-check"><input id="md-inline-math" type="checkbox" checked /><span data-i18n="行内数学 $...$"></span></label>
+            <label class="pref-check"><input id="md-subscript" type="checkbox" checked /><span data-i18n="下标 ~...~"></span></label>
+            <label class="pref-check"><input id="md-superscript" type="checkbox" checked /><span data-i18n="上标 ^...^"></span></label>
+            <label class="pref-check"><input id="md-highlight" type="checkbox" checked /><span data-i18n="高亮 ==...=="></span></label>
+            <label class="pref-check"><input id="md-diagrams" type="checkbox" checked /><span data-i18n="图表（Mermaid / 流程图 / 时序图）"></span></label>
+            <h3 data-i18n="语法偏好"></h3>
+            <label class="pref-check"><input id="md-code-lineno" type="checkbox" /><span data-i18n="代码块显示行号（默认）"></span></label>
+            <label class="pref-check"><input id="md-code-wrap" type="checkbox" checked /><span data-i18n="代码块自动换行"></span></label>
+            <label class="pref-check"><input id="md-math-numbering" type="checkbox" /><span data-i18n="数学公式自动编号"></span></label>
+          </div>
+          <!-- 导出 -->
+          <div class="pref-panel" data-pref-panel="export" hidden>
+            <h3 data-i18n="导出设置"></h3>
+            <label class="pref-row" for="export-default-format"><span data-i18n="默认导出格式"></span>
+              <select id="export-default-format">
+                <option value="html">HTML</option>
+                <option value="pdf">PDF</option>
+                <option value="md">Markdown</option>
+              </select></label>
+            <label class="pref-check"><input id="export-include-style" type="checkbox" checked /><span data-i18n="HTML 导出包含主题样式"></span></label>
+            <label class="pref-row" for="export-image-format"><span data-i18n="图片导出格式"></span>
+              <select id="export-image-format">
+                <option value="png">PNG</option>
+                <option value="jpeg">JPEG</option>
+              </select></label>
+            <label class="pref-row" for="export-pdf-margin"><span data-i18n="PDF 页边距（mm）"></span>
+              <input id="export-pdf-margin" type="number" min="0" max="50" step="1" value="12" /></label>
+          </div>
+          <!-- 外观 -->
+          <div class="pref-panel" data-pref-panel="appearance" hidden>
+            <h3 data-i18n="主题"></h3>
+            <label class="pref-row" for="appearance-theme"><span data-i18n="当前主题"></span>
+              <select id="appearance-theme">
+                <option value="github">GitHub</option>
+                <option value="whitey" data-i18n="白纸 Whitey"></option>
+                <option value="newsprint" data-i18n="报纸 Newsprint"></option>
+                <option value="pixyll">Pixyll</option>
+                <option value="night" data-i18n="夜间 Night"></option>
+                <option value="dark" data-i18n="暗色（VS Code）"></option>
+                <option value="light" data-i18n="明亮（兼容）"></option>
+              </select></label>
+            <label class="pref-check"><input id="appearance-follow-system" type="checkbox" /><span data-i18n="跟随系统明暗模式"></span></label>
+            <label class="pref-row" for="appearance-theme-light"><span data-i18n="浅色模式主题"></span>
+              <select id="appearance-theme-light">
+                <option value="github">GitHub</option>
+                <option value="whitey" data-i18n="白纸 Whitey"></option>
+                <option value="newsprint" data-i18n="报纸 Newsprint"></option>
+                <option value="pixyll">Pixyll</option>
+                <option value="light" data-i18n="明亮（兼容）"></option>
+              </select></label>
+            <label class="pref-row" for="appearance-theme-dark"><span data-i18n="深色模式主题"></span>
+              <select id="appearance-theme-dark">
+                <option value="night" data-i18n="夜间 Night"></option>
+                <option value="dark" data-i18n="暗色（VS Code）"></option>
+              </select></label>
+            <div class="pref-inline">
+              <button type="button" class="modal-btn cancel" id="appearance-import-theme" data-i18n="导入 CSS 主题..."></button>
+              <button type="button" class="modal-btn cancel" id="appearance-delete-theme" data-i18n="删除选中主题"></button>
+              <span id="appearance-theme-status"></span>
+            </div>
+            <p class="pref-hint" data-i18n="自定义主题为 CSS 文件，保存在应用数据目录；导入后会出现在「主题」菜单。"></p>
+            <h3 data-i18n="CSS 片段"></h3>
+            <textarea id="appearance-user-css" class="pref-textarea" rows="7" spellcheck="false" placeholder="可覆盖任意界面样式，例如：#editor { max-width: 1000px; }" data-i18n-placeholder="可覆盖任意界面样式，例如：#editor { max-width: 1000px; }"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="modal-btn cancel" id="pref-cancel" data-i18n="取消"></button>
+        <button type="button" class="modal-btn primary" id="pref-confirm" data-i18n="确定"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关于：应用标识、版本、功能与技术信息 -->
+  <div id="about-modal" class="modal-overlay" hidden>
+    <div class="modal-dialog about-dialog" role="dialog" aria-modal="true" aria-label="关于简牍" data-i18n-aria="关于简牍">
+      <div class="about-hero">
+        <img class="about-logo" src="icon.svg" alt="简牍图标" data-i18n-aria="简牍图标" />
+        <div class="about-hero-text">
+          <div class="about-name">简牍 <span>Jiandu</span></div>
+          <div class="about-subtitle" data-i18n="所见即所得的 Markdown 编辑器"></div>
+          <div class="about-version"><span data-i18n="版本"></span> <span id="about-version">0.1.0</span></div>
+        </div>
+      </div>
+      <div class="about-content">
+        <p data-i18n="基于对 Typora 1.14.17 的静态分析证据独立编写的 Markdown 编辑器，仅用于功能学习与交互研究，不包含 Typora 的专有代码或字节码。菜单与交互行为参考本地 Typora 1.0.3。"></p>
+        <div class="about-grid">
+          <section>
+            <h3 data-i18n="已实现"></h3>
+            <ul>
+              <li data-i18n="同页所见即所得与源码 / 预览切换"></li>
+              <li data-i18n="标题、列表、任务、表格、代码块"></li>
+              <li data-i18n="公式、图片粘贴与路径编辑"></li>
+              <li data-i18n="大纲、查找替换、多窗口与文件关联"></li>
+            </ul>
+          </section>
+          <section>
+            <h3 data-i18n="技术栈"></h3>
+            <ul>
+              <li data-i18n="Electron + Web 双平台适配层"></li>
+              <li>markdown-it + turndown</li>
+              <li>highlight.js + MathJax + Mermaid</li>
+              <li data-i18n="Vite 构建，localStorage 持久化"></li>
+            </ul>
+          </section>
+        </div>
+        <div class="about-platform" data-i18n="桌面：Windows / macOS / Linux　·　Web：静态部署 / iframe 嵌入"></div>
+        <div class="about-runtime"><span data-i18n="运行环境："></span><span id="about-runtime">—</span></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="modal-btn primary" id="about-close" data-i18n="知道了"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 超链接：对应 Typora 格式 → 超链接 -->
+  <div id="link-dialog" class="modal-overlay" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-label="超链接" data-i18n-aria="超链接">
+      <div class="modal-header" data-i18n="超链接"></div>
+      <div class="modal-body">
+        <label class="modal-field"><span data-i18n="链接地址"></span>
+          <input id="link-url" type="text" spellcheck="false" placeholder="https://example.com" />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="modal-btn cancel" data-i18n="取消"></button>
+        <button type="button" class="modal-btn primary" data-i18n="确定"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 插入表格弹窗：参照 Typora 1.0.3 #table-insert-dialog -->
+  <div id="table-insert-dialog" class="modal-overlay" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-label="插入表格" data-i18n-aria="插入表格">
+      <div class="modal-header" data-i18n="插入表格"></div>
+      <div class="modal-body">
+        <label class="modal-field"><span data-i18n="列"></span>
+          <input id="table-insert-col" type="text" inputmode="numeric" autocomplete="off" value="3" maxlength="2" />
+        </label>
+        <label class="modal-field"><span data-i18n="行"></span>
+          <input id="table-insert-row" type="text" inputmode="numeric" autocomplete="off" value="4" maxlength="2" />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="modal-btn cancel" data-i18n="取消"></button>
+        <button type="button" class="modal-btn primary" data-i18n="确定"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 表格右键菜单：结构与快捷键参照 Typora 1.0.3 #table-menu -->
+  <div id="table-context-menu" class="context-menu" hidden></div>
+  <!-- 编辑器内右键菜单：撤消/复制/段落/格式/插入等，参照 Typora 1.0.3 -->
+  <div id="editor-context-menu" class="context-menu" hidden></div>
+
+  <!-- 查找 / 替换：参照 Typora 1.0.3 #md-searchpanel -->
+  <div id="md-searchpanel" hidden>
+    <div class="ty-search-panel-row">
+      <span class="searchpanel-title" data-i18n="查找"></span>
+      <div class="searchpanel-input-wrap">
+        <input id="searchpanel-input" type="text" placeholder="查找" data-i18n-placeholder="查找" spellcheck="false" autocomplete="off" />
+        <span id="searchpanel-case-option-btn" class="searchpanel-option" title="区分大小写" data-i18n-title="区分大小写">Aa</span>
+        <span id="searchpanel-word-option-btn" class="searchpanel-option" title="全词匹配" data-i18n-title="全词匹配">ab</span>
+        <span id="searchpanel-regex-option-btn" class="searchpanel-option" title="正则表达式" data-i18n-title="正则表达式">.*</span>
+      </div>
+      <span id="searchpanel-match-count" class="searchpanel-count"></span>
+      <button type="button" id="searchpanel-prev" class="searchpanel-btn" title="查找上一个" data-i18n-title="查找上一个">↑</button>
+      <button type="button" id="searchpanel-next" class="searchpanel-btn" title="查找下一个" data-i18n-title="查找下一个">↓</button>
+      <button type="button" id="searchpanel-replace-toggle" class="searchpanel-btn" title="展开替换" data-i18n-title="展开替换">≡</button>
+      <button type="button" id="searchpanel-close" class="searchpanel-btn" title="关闭" data-i18n-title="关闭">×</button>
+    </div>
+    <div class="ty-replace-panel-row">
+      <span class="searchpanel-title" data-i18n="替换"></span>
+      <input id="replacepanel-input" type="text" placeholder="替换为" data-i18n-placeholder="替换为" spellcheck="false" autocomplete="off" />
+      <button type="button" id="searchpanel-replace" class="searchpanel-btn text-btn" data-i18n="替换"></button>
+      <button type="button" id="searchpanel-replace-all" class="searchpanel-btn text-btn" data-i18n="全部替换"></button>
+    </div>
+  </div>
+
+  <script src="table-dialog.js"></script>
+  <script src="table-context.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

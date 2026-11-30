@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-export-fix-verify",
+  "version": "1.0.0",
+  "main": "../verify-export-fix.cjs"
+}

@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-table-verify",
+  "version": "1.0.0",
+  "main": "../verify-p2-table.cjs"
+}

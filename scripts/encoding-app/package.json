@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-encoding-verify",
+  "version": "1.0.0",
+  "main": "../verify-p1-encoding.cjs"
+}

@@ -1,0 +1,5 @@
+{
+  "name": "footdebug",
+  "version": "1.0.0",
+  "main": "../verify-foot-debug.cjs"
+}

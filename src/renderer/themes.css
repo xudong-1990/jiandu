@@ -1,0 +1,436 @@
+/* themes.css — 简牍内置主题 token
+ *
+ * 参考 Typora 1.0.3 内置主题（Github / Whitey / Newsprint / Pixyll / Night）的
+ * 配色与排版气质，使用本编辑器自己的选择器体系重新实现；不包含任何专有样式文件。
+ * 所有颜色/字体集中在 CSS 变量中，用户自定义主题 CSS 与用户片段可直接覆盖这些变量。
+ */
+
+:root {
+  color-scheme: light;
+
+  /* 画布与正文 */
+  --app-bg: #ffffff;
+  --app-fg: #333333;
+  --app-muted: #777777;
+  --editor-font: "Segoe UI", "Microsoft YaHei", sans-serif;
+  --editor-line-height: 1.75;
+  --editor-max-width: 900px;
+  --editor-pad-top: 40px;
+  --editor-pad-x: 56px;
+  --editor-pad-bottom: 120px;
+
+  /* 窗口框架：菜单栏、状态栏、侧边栏 */
+  --ui-bg: #f5f6f7;
+  --ui-fg: #333333;
+  --ui-dim: #888888;
+  --ui-border: #e2e4e7;
+  --ui-hover: #e4e7eb;
+  --sidebar-bg: #fafbfc;
+  --sidebar-fg: #666666;
+  --sidebar-border: #dfe1e4;
+
+  /* 菜单与弹层 */
+  --menu-bg: #ffffff;
+  --menu-fg: #333333;
+  --menu-border: #d0d3d8;
+  --menu-sep: #ebedf0;
+  --menu-hover-bg: #2f7cf6;
+  --menu-hover-fg: #ffffff;
+  --ctx-hover-bg: #f3f4f6;
+  --ctx-hover-fg: #222222;
+  --ctx-arrow: #555555;
+  --shadow-menu: 0 6px 18px rgba(0, 0, 0, .14);
+  --shadow-panel: 0 6px 20px rgba(0, 0, 0, .16);
+  --modal-bg: #ffffff;
+  --modal-fg: #333333;
+  --modal-border: #cdd1d6;
+  --focus-exit-bg: rgba(255, 255, 255, .92);
+
+  /* 表单控件 */
+  --control-bg: #ffffff;
+  --control-fg: #444444;
+  --control-border: #c9ccd1;
+  --control-hover-bg: #eaeef2;
+  --control-placeholder: #9aa0a6;
+
+  /* 强调色 */
+  --accent: #2c6fbd;
+  --accent-strong: #2f7cf6;
+  --accent-hover: #1f6ae0;
+  --accent-soft: #eef4fb;
+  --accent-softer: #f0f7ff;
+  --accent-contrast: #ffffff;
+  --pref-nav-bg: #f5f6f8;
+  --pref-nav-hover: #e9edf1;
+  --pref-nav-active-bg: #dfe9f7;
+  --pref-nav-active-fg: #1c5fae;
+
+  /* 编辑区元素 */
+  --heading-color: #333333;
+  --heading-border: #eeeeee;
+  --heading-weight: 600;
+  --heading-align: left;
+  --marker-fg: #bbbbbb;
+  --meta-bg: #fbfbfd;
+  --meta-border: #e6e8ea;
+  --code-bg: #f8f8f8;
+  --code-fg: #333333;
+  --code-border: #e7eaed;
+  --inline-code-bg: #f2f4f6;
+  --quote-fg: #666666;
+  --quote-border: #dfe1e4;
+  --hr-color: #e4e6e9;
+  --table-border: #dfe2e5;
+  --table-hover-border: #b8c0c8;
+  --table-head-bg: #ffffff;
+  --table-zebra-bg: #f8f8f8;
+  --highlight-bg: #fff2a8;
+  --comment-bg: #f4f7fa;
+  --comment-fg: #8a97a5;
+  --diagram-error: #c0392b;
+
+  /* 源码模式 */
+  --source-fg: #222222;
+  --source-caret: #222222;
+  --source-selection: rgba(60, 130, 240, .28);
+  --sh-marker: #c0392b;
+  --sh-heading: #1a5fb4;
+  --sh-quote: #7d3c98;
+  --sh-code: #0b7285;
+  --sh-strong: #b42318;
+  --sh-em: #8e44ad;
+  --sh-strike: #999999;
+  --sh-mark-fg: #b8860b;
+  --sh-mark-bg: #fff3bf;
+  --sh-math: #2b6cb0;
+  --sh-link: #0a7d3f;
+
+  /* 代码高亮（参照 Typora cm-s-inner 色板） */
+  --hl-keyword: #770088;
+  --hl-number: #006600;
+  --hl-title: #0000ff;
+  --hl-string: #aa1111;
+  --hl-regexp: #ff5500;
+  --hl-comment: #aa5500;
+  --hl-builtin: #3300aa;
+  --hl-tag: #007700;
+  --hl-attr: #0000cc;
+  --hl-variable: #0088aa;
+  --hl-operator: #981a1a;
+  --hl-meta: #555555;
+}
+
+/* GitHub：默认的明亮主题，与 Typora 的 GitHub 主题气质一致 */
+body[data-theme="github"],
+body[data-theme="light"] {
+  --app-bg: #ffffff;
+  --app-fg: #333333;
+  --sidebar-bg: #fafafa;
+  --sidebar-fg: #777777;
+  --ui-bg: #f6f8fa;
+  --accent: #2c6fbd;
+  --code-bg: #f8f8f8;
+  --table-zebra-bg: #f8f8f8;
+  --editor-max-width: 900px;
+}
+
+/* Whitey：Typora 默认纸张风格，衬线正文、居中标题、h2 短横线 */
+body[data-theme="whitey"] {
+  --app-bg: #fefefe;
+  --app-fg: #333333;
+  --app-muted: #777777;
+  --editor-font: "Vollkorn", Palatino, "Times New Roman", "SimSun", serif;
+  --editor-line-height: 1.53;
+  --editor-max-width: 960px;
+  --editor-pad-top: 40px;
+  --sidebar-bg: #fafafa;
+  --ui-bg: #f7f7f7;
+  --ui-border: #e8e8e8;
+  --accent: #2484c1;
+  --accent-strong: #2484c1;
+  --heading-color: #222222;
+  --heading-weight: 600;
+  --heading-align: center;
+  --heading-border: #2f2f2f;
+  --hr-color: #dddddd;
+  --code-bg: #f8f8f8;
+  --inline-code-bg: #f8f8f8;
+  --quote-border: #dddddd;
+  --quote-fg: #666666;
+}
+body[data-theme="whitey"] #editor { text-align: justify; }
+body[data-theme="whitey"] #editor h1,
+body[data-theme="whitey"] #editor h2,
+body[data-theme="whitey"] #editor h3 { text-align: var(--heading-align); }
+body[data-theme="whitey"] #editor h1 { font-size: 2.2em; border-bottom: 0; padding-bottom: 0; }
+body[data-theme="whitey"] #editor h2 { font-size: 1.7em; border-bottom: 0; padding-bottom: 0; }
+body[data-theme="whitey"] #editor h2::after {
+  content: ''; display: block; width: 100px; height: 1px;
+  margin: 6px auto 0; background: var(--heading-border);
+}
+body[data-theme="whitey"] #editor h3 { font-size: 1.3em; font-style: italic; font-weight: 400; }
+
+/* Newsprint：暖白报纸纸面、衬线字体、虚线引用 */
+body[data-theme="newsprint"] {
+  --app-bg: #f3f2ee;
+  --app-fg: #1f0909;
+  --app-muted: #777777;
+  --editor-font: "PT Serif", "Times New Roman", "SimSun", serif;
+  --editor-line-height: 1.6;
+  --editor-max-width: 860px;
+  --sidebar-bg: #e8e7df;
+  --sidebar-fg: #444444;
+  --sidebar-border: #d5d3c9;
+  --ui-bg: #e8e7df;
+  --ui-border: #d5d3c9;
+  --menu-bg: #faf9f5;
+  --menu-sep: #e5e2d9;
+  --accent: #065588;
+  --accent-strong: #065588;
+  --accent-soft: #e4e8e5;
+  --accent-softer: #e8e7df;
+  --heading-color: #1f0909;
+  --heading-border: #1f0909;
+  --heading-weight: 700;
+  --marker-fg: #999999;
+  --meta-bg: #e8e7df;
+  --meta-border: #d5d3c9;
+  --code-bg: #e8e7df;
+  --code-border: #d5d3c9;
+  --inline-code-bg: #e8e7df;
+  --quote-border: #202b33;
+  --quote-fg: #444444;
+  --hr-color: #c9c6bb;
+  --table-border: #dadada;
+  --table-head-bg: #e8e7df;
+  --table-zebra-bg: #eceae3;
+  --source-fg: #1f0909;
+  --source-caret: #1f0909;
+}
+body[data-theme="newsprint"] #editor { text-align: justify; }
+body[data-theme="newsprint"] #editor h1 {
+  font-size: 1.875em; margin-top: 2em; border-bottom: 1px solid; padding-bottom: .8125em;
+}
+body[data-theme="newsprint"] #editor h3 { font-weight: 400; }
+body[data-theme="newsprint"] #editor blockquote {
+  font-style: italic; border-left-width: 5px; margin-left: 2em;
+}
+body[data-theme="newsprint"] #editor th { text-transform: uppercase; }
+
+/* Pixyll：serif 大标题 + 紫灰链接 + 细边框代码块 */
+body[data-theme="pixyll"] {
+  --app-bg: #ffffff;
+  --app-fg: #333333;
+  --editor-font: "Merriweather", Georgia, "Times New Roman", "SimSun", serif;
+  --editor-line-height: 1.7;
+  --editor-max-width: 914px;
+  --sidebar-bg: #fbfbfb;
+  --sidebar-fg: #777777;
+  --accent: #463f5c;
+  --accent-strong: #5b5175;
+  --heading-color: #222222;
+  --heading-weight: 700;
+  --heading-border: #eeeeee;
+  --code-bg: #ffffff;
+  --code-fg: #7a7a7a;
+  --code-border: #7a7a7a;
+  --inline-code-bg: #f5f5f5;
+  --quote-border: #7a7a7a;
+  --quote-fg: #555555;
+  --table-border: #333333;
+  --table-head-bg: #ffffff;
+  --table-zebra-bg: #ffffff;
+  --hr-color: #dddddd;
+}
+body[data-theme="pixyll"] #editor h1 { font-size: 2.4em; line-height: 1.2; }
+body[data-theme="pixyll"] #editor h2 { font-size: 1.9em; }
+body[data-theme="pixyll"] #editor h3 { font-size: 1.45em; }
+body[data-theme="pixyll"] #editor blockquote { font-style: italic; border-left-width: 5px; padding: .6em 1.2em; }
+body[data-theme="pixyll"] #editor table th { border-bottom-width: 2px; }
+body[data-theme="pixyll"] #editor a { text-decoration: underline; }
+
+/* Night：Typora 蓝灰夜间主题 */
+body[data-theme="night"] {
+  color-scheme: dark;
+  --app-bg: #363b40;
+  --app-fg: #b8bfc6;
+  --app-muted: #98a1a8;
+  --editor-font: "Segoe UI", "Microsoft YaHei", sans-serif;
+  --editor-line-height: 1.625;
+  --editor-max-width: 914px;
+  --ui-bg: #2e3033;
+  --ui-fg: #b8bfc6;
+  --ui-dim: #8f969c;
+  --ui-border: #4a5055;
+  --ui-hover: #3c4248;
+  --sidebar-bg: #2e3033;
+  --sidebar-fg: #b7b7b7;
+  --sidebar-border: #42474b;
+  --menu-bg: #3a4045;
+  --menu-fg: #eee;
+  --menu-border: #50575d;
+  --menu-sep: #4a5055;
+  --menu-hover-bg: #4a89dc;
+  --ctx-hover-bg: #525c65;
+  --ctx-hover-fg: #ffffff;
+  --ctx-arrow: #c5cbd0;
+  --shadow-menu: 0 6px 18px rgba(0, 0, 0, .42);
+  --shadow-panel: 0 6px 20px rgba(0, 0, 0, .45);
+  --modal-bg: #3a4045;
+  --modal-fg: #e6e6e6;
+  --modal-border: #50575d;
+  --focus-exit-bg: rgba(58, 64, 69, .94);
+  --control-bg: #3a4045;
+  --control-fg: #e6e6e6;
+  --control-border: #525c65;
+  --control-hover-bg: #4a5055;
+  --accent: #6dc1e7;
+  --accent-strong: #4a89dc;
+  --accent-hover: #6dc1e7;
+  --accent-soft: #334451;
+  --accent-softer: #33414d;
+  --accent-contrast: #ffffff;
+  --pref-nav-bg: #33383d;
+  --pref-nav-hover: #424950;
+  --pref-nav-active-bg: #334451;
+  --pref-nav-active-fg: #cfe8f8;
+  --heading-color: #eeeeee;
+  --heading-border: #555d64;
+  --heading-weight: 400;
+  --marker-fg: #7c848b;
+  --meta-bg: #30363b;
+  --meta-border: #4a5055;
+  --code-bg: #2f353a;
+  --code-fg: #e6e6e6;
+  --code-border: #4a5055;
+  --inline-code-bg: #30363b;
+  --quote-fg: #b8bfc6;
+  --quote-border: #525c65;
+  --hr-color: #4a5055;
+  --table-border: #525c65;
+  --table-hover-border: #79848c;
+  --table-head-bg: #30363b;
+  --table-zebra-bg: #343a40;
+  --highlight-bg: #6b5b20;
+  --comment-bg: #30363b;
+  --comment-fg: #98a1a8;
+  --diagram-error: #ff7b72;
+  --source-fg: #d4d4d4;
+  --source-caret: #d4d4d4;
+  --source-selection: rgba(74, 137, 220, .34);
+  --sh-marker: #ff7b72;
+  --sh-heading: #79c0ff;
+  --sh-quote: #d2a8ff;
+  --sh-code: #56d4dd;
+  --sh-strong: #ffa198;
+  --sh-em: #d2a8ff;
+  --sh-strike: #8b949e;
+  --sh-mark-fg: #e3b341;
+  --sh-mark-bg: #3b3210;
+  --sh-math: #79c0ff;
+  --sh-link: #7ee787;
+  --hl-keyword: #ff7b72;
+  --hl-number: #79c0ff;
+  --hl-title: #d2a8ff;
+  --hl-string: #a5d6ff;
+  --hl-regexp: #ffa657;
+  --hl-comment: #8b949e;
+  --hl-builtin: #7ee787;
+  --hl-tag: #7ee787;
+  --hl-attr: #79c0ff;
+  --hl-variable: #ffa657;
+  --hl-operator: #ff7b72;
+  --hl-meta: #8b949e;
+}
+
+/* Dark：原有 VS Code 风格暗色主题，作为兼容项保留 */
+body[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #1e1e1e;
+  --app-fg: #d4d4d4;
+  --app-muted: #aaa;
+  --ui-bg: #252526;
+  --ui-fg: #d4d4d4;
+  --ui-dim: #aaa;
+  --ui-border: #3c3c3c;
+  --ui-hover: #343436;
+  --sidebar-bg: #252526;
+  --sidebar-fg: #bbb;
+  --sidebar-border: #3c3c3c;
+  --menu-bg: #2d2d2d;
+  --menu-fg: #ddd;
+  --menu-border: #454545;
+  --menu-sep: #3c3c3c;
+  --menu-hover-bg: #2f7cf6;
+  --ctx-hover-bg: #3a3a3c;
+  --ctx-hover-fg: #eee;
+  --ctx-arrow: #bbb;
+  --shadow-menu: 0 6px 18px rgba(0, 0, 0, .45);
+  --modal-bg: #2d2d2d;
+  --modal-fg: #ddd;
+  --modal-border: #454545;
+  --focus-exit-bg: rgba(45, 45, 45, .94);
+  --control-bg: #252526;
+  --control-fg: #ddd;
+  --control-border: #555;
+  --control-hover-bg: #3a3a3c;
+  --accent: #6dc1e7;
+  --accent-strong: #2f7cf6;
+  --accent-hover: #4a89dc;
+  --accent-soft: #2b3a4a;
+  --accent-softer: #2b3a4a;
+  --pref-nav-bg: #252526;
+  --pref-nav-hover: #343436;
+  --pref-nav-active-bg: #2b3a4a;
+  --pref-nav-active-fg: #cfe8f8;
+  --heading-color: #e6e6e6;
+  --heading-border: #454545;
+  --marker-fg: #7c848b;
+  --meta-bg: #252526;
+  --meta-border: #454545;
+  --code-bg: #252526;
+  --code-fg: #d4d4d4;
+  --code-border: #3c3c3c;
+  --inline-code-bg: #303030;
+  --quote-fg: #bbb;
+  --quote-border: #454545;
+  --hr-color: #454545;
+  --table-border: #454545;
+  --table-hover-border: #6b7278;
+  --table-head-bg: #252526;
+  --table-zebra-bg: #232323;
+  --highlight-bg: #6b5b20;
+  --comment-bg: #252526;
+  --comment-fg: #aaa;
+  --diagram-error: #ff7b72;
+  --source-fg: #d4d4d4;
+  --source-caret: #d4d4d4;
+  --source-selection: rgba(74, 137, 220, .34);
+  --sh-marker: #ff7b72;
+  --sh-heading: #79c0ff;
+  --sh-quote: #d2a8ff;
+  --sh-code: #56d4dd;
+  --sh-strong: #ffa198;
+  --sh-em: #d2a8ff;
+  --sh-strike: #8b949e;
+  --sh-mark-fg: #e3b341;
+  --sh-mark-bg: #3b3210;
+  --sh-math: #79c0ff;
+  --sh-link: #7ee787;
+  --hl-keyword: #ff7b72;
+  --hl-number: #79c0ff;
+  --hl-title: #d2a8ff;
+  --hl-string: #a5d6ff;
+  --hl-regexp: #ffa657;
+  --hl-comment: #8b949e;
+  --hl-builtin: #7ee787;
+  --hl-tag: #7ee787;
+  --hl-attr: #79c0ff;
+  --hl-variable: #ffa657;
+  --hl-operator: #ff7b72;
+  --hl-meta: #8b949e;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body { transition: background-color .12s ease, color .12s ease; }
+}

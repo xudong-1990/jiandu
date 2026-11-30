@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-context-shot-app",
+  "version": "1.0.0",
+  "main": "../context-shot.cjs"
+}

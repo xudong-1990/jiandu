@@ -1,0 +1,50 @@
+# ---- 依赖 ----
+node_modules/
+
+# ---- 构建产物 ----
+dist/
+release/
+release-app/
+release-desktop/
+win-unpacked/
+*.asar
+*.blockmap
+
+# ---- 安装包 / 可执行文件 ----
+*.exe
+*.dmg
+*.AppImage
+*.msi
+*.deb
+*.rpm
+
+# ---- 本机运行时数据（不应进入仓库） ----
+install-language.txt
+preferences.json
+recent.json
+drafts/
+user-images/
+themes/*.css
+
+# ---- 日志与临时文件 ----
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+
+# ---- 验证脚本调试产物 ----
+scripts/_*.docx
+scripts/_*.png
+
+# ---- 本地环境覆盖 ----
+.env
+.env.local
+.env.*.local
+
+# ---- 注意 ----
+# build/icon.ico、build/icon.png 是项目自绘图标的生成产物，
+# 但安装包构建依赖它们，因此保留在仓库中，不列入忽略。

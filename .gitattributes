@@ -1,0 +1,14 @@
+# 统一换行符：文本文件在仓库中统一用 LF，检出时按系统转换
+* text=auto
+
+# 明确二进制文件，避免被当成文本做换行符转换
+*.png binary
+*.ico binary
+*.jpg binary
+*.gif binary
+*.pdf binary
+*.docx binary
+*.asar binary
+*.woff binary
+*.woff2 binary
+*.ttf binary

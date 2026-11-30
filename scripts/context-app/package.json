@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-context-verify-app",
+  "version": "1.0.0",
+  "main": "../verify-context-menu.cjs"
+}

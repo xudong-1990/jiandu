@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-prefs-verify",
+  "version": "1.0.0",
+  "main": "../verify-p0-prefs.cjs"
+}

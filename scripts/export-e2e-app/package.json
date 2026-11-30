@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-export-e2e",
+  "version": "1.0.0",
+  "main": "../verify-export-e2e.cjs"
+}

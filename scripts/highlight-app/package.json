@@ -1,0 +1,5 @@
+{
+  "name": "jiandu-highlight-verify",
+  "version": "1.0.0",
+  "main": "../verify-p2-highlight.cjs"
+}
