@@ -13,7 +13,8 @@
   - 主进程 `update.install` IPC 同步 `await` 并加兜底捕获；渲染层失败提示改为「启动安装程序失败：…」并补英文译文，避免假装成功后退出。
   - 新增 `scripts/verify-update-install.cjs`：mock `electron.shell` 覆盖 dryRun、文件不存在、成功启动、系统错误/异常返回与译文，7 项断言。
 - **验证**：安装启动 7/7；在线更新端到端 13/13；i18n 核心 21/21、端到端 19/19、英文残留中文 0；`npm run build:web` 成功。
-  - **待补**：安装包 SHA-256 与 Release 地址将在发布完成后补记。
+  - Windows x64 安装包 `Jiandu-0.2.1.exe`（78,541,807 字节），SHA-256：`ae2f79825c9edf1dfbcfa7a20a3442dd694cb16c0e5d531b49bc05c5faa17b0c`，与 GitHub 资产 digest 一致；asar 内已确认包含 `shell.openPath` 与修复译文。
+  - Release 页面公开可见：[v0.2.1](https://github.com/xudong-1990/jiandu/releases/tag/v0.2.1)，标签 `v0.2.1` 与主分支同指向 `8d3d4d8`。由于 HTTPS 推送被代理拦截，本轮通过 GitHub API Git Data 同步，本地已重建等效提交对象，与远端 SHA 完全一致、无分叉。
 
 ## 2026-12-01 · 发布 v0.2.0（在线检查更新）
 
