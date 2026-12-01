@@ -5,7 +5,7 @@
 
 ## 2026-12-01 · 发布 v0.2.1 修复版（在线升级 EACCES）
 
-- **提交**：本轮改动（修复提交哈希发布后补记）。
+- **提交**：`b3cd6f1`。
 - **变更**：
   - 按 SemVer 将版本号从 `0.2.0` 递增 patch 至 `0.2.1`，同步 `package.json` 与 `package-lock.json`；本版仅含问题修复，无新增功能。
   - 修复「下载并升级」弹「A JavaScript error occurred in the main process / spawn ... EACCES」：安装包是 `perMachine` NSIS（带 UAC 提权清单），原 `spawn()` 走 CreateProcess 不触发 UAC，报 `ERROR_ELEVATION_REQUIRED`（Node 映射 EACCES）；该错误是异步 `'error'` 事件，try/catch 抓不到，导致主进程未捕获异常弹窗，界面却误显「安装程序已启动」。
