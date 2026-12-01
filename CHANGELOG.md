@@ -10,7 +10,9 @@
   - 按 SemVer 将版本号从 `0.1.0` 递增 patch 至 `0.1.1`，同步 `package.json` 与 `package-lock.json`。本版仅含问题修复与配套文档，无新增功能。
   - 一并发布此前完成的两项改动：多行 Markdown 粘贴自动解析（`954aa17`，修复从 Typora 等来源复制的标题/表格/代码块粘贴后不渲染）、README 界面截图与可复用截图脚本（6 张图）。
   - 重新构建 Windows x64 安装包并创建 GitHub Release。
-- **验证**：粘贴渲染 8/8、中文长文档（标题+表格+SQL 代码块+引用）实测 10 块正确渲染；粘贴隔离 4/4、大纲脚注 10/10、表格 6/6、偏好设置 17/17 通过。安装包 SHA-256 与下载链接在发布后补录。
+- **验证**：粘贴渲染 8/8、中文长文档（标题+表格+SQL 代码块+引用）实测 10 块正确渲染；粘贴隔离 4/4、大纲脚注 10/10、表格 6/6、偏好设置 17/17 通过。
+  - 安装包 `Jiandu-0.1.1.exe`（82,381,817 字节），SHA-256：`0a2b5cd3997008498f5e583ab6bf44863ec7e071ad786be3d927ef280a8690db`，与 GitHub 资产 digest 一致；asar 内已确认包含 `_looksLikeMarkdownPaste` / `_insertMarkdownPaste` 修复代码。
+  - Release 页面公开可见：[v0.1.1](https://github.com/xudong-1990/jiandu/releases/tag/v0.1.1)，标签 `v0.1.1` 已推送。
 
 ## 2026-11-30 · 修复多行 Markdown 粘贴不渲染
 
