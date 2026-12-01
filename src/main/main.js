@@ -112,7 +112,70 @@ function createWindow(options = {}) {
 
   windows.add(win);
   win.on('closed', () => { windows.delete(win); untrackWindow(win); });
+  installCloseGuard(win);
   return win;
+}
+
+// ---- 关闭窗口前的未保存提醒 ----
+// 两条关闭路径（点窗口 X、菜单/Ctrl+W 走 IPC 再 win.close()）都会触发 'close' 事件，
+// 因此在这里统一拦截。确认通过后用 closingApproved 标记放行，避免递归拦截。
+const closingApproved = new WeakSet();
+
+function installCloseGuard(win) {
+  win.on('close', (event) => {
+    if (closingApproved.has(win)) return;
+    if (win.__closeGuardBusy) { event.preventDefault(); return; }
+    event.preventDefault();
+    win.__closeGuardBusy = true;
+
+    (async () => {
+      let dirty = false, file = '';
+      try {
+        // 第二个参数为 userGesture；executeJavaScript 返回的代码若本身是 Promise 会自动 await。
+        const state = await win.webContents.executeJavaScript(
+          'window.__docState ? window.__docState() : { dirty: false, file: "" }', true);
+        dirty = !!(state && state.dirty);
+        file = (state && state.file) || '';
+      } catch (_) { /* 页面已无响应时按无改动处理，避免卡死关闭 */ }
+
+      const approve = () => {
+        closingApproved.add(win);
+        win.close();
+      };
+
+      if (!dirty) { approve(); return; }
+
+      const label = file ? path.basename(file) : mt('未命名');
+      const message = mtf('文档「{name}」有未保存的修改，是否保存？', { name: label });
+      const detail = mt('如果不保存，你的修改将会丢失。');
+      let res;
+      try {
+        res = await dialog.showMessageBox(win, {
+          type: 'question',
+          buttons: [mt('保存'), mt('不保存'), mt('取消')],
+          defaultId: 0,
+          cancelId: 2,
+          noLink: true,
+          message,
+          detail
+        });
+      } catch (_) { return; } // 对话框异常：保持窗口打开，交由用户重试
+
+      const choice = res && typeof res.response === 'number' ? res.response : 2;
+      if (choice === 2) return; // 取消：不关闭
+      if (choice === 0) {
+        // 保存：新文档会弹「另存为」，用户取消则 saveForClose 返回 false，保持窗口打开
+        let saved = false;
+        try {
+          saved = await win.webContents.executeJavaScript(
+            'window.__saveForClose ? window.__saveForClose() : false', true);
+        } catch (_) {}
+        if (!saved) return;
+      }
+      // 「不保存」或保存成功 → 关闭
+      approve();
+    })().catch(() => {}).finally(() => { win.__closeGuardBusy = false; });
+  });
 }
 
 // ---- 拖放 md 文件到应用图标 / 双击关联文件 ----
@@ -708,6 +771,14 @@ function mainLocale() {
 /** 主进程翻译：中文模式原文返回；英文模式查字典、未翻译回退中文 */
 function mt(text) {
   return mainLocale() === 'en-US' ? lookup(text) : text;
+}
+/** 带占位符的主进程翻译：{name} 等变量在翻译后替换 */
+function mtf(text, vars) {
+  let out = mt(text);
+  Object.keys(vars || {}).forEach((k) => {
+    out = out.split('{' + k + '}').join(String(vars[k]));
+  });
+  return out;
 }
 
 // 供渲染进程读取系统语言（跟随系统时以 app.getLocale 为准）

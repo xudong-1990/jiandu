@@ -395,6 +395,11 @@ const EN = {
   '）。\n\n是否恢复草稿内容？': ').\n\nRestore the draft content?',
   '草稿 {label} 保存于 {time}，是否恢复？': 'An unsaved draft for "{label}" was saved at {time}. Restore it?',
 
+  // ---------- 关闭窗口前保存提醒 ----------
+  '文档「{name}」有未保存的修改，是否保存？': 'The document "{name}" has unsaved changes. Save?',
+  '如果不保存，你的修改将会丢失。': 'If you don\'t save, your changes will be lost.',
+  '不保存': 'Don\'t Save',
+
   // ---------- 动态提示 / 错误 ----------
   '打开文件失败: ': 'Failed to open file: ',
   '打开文件失败：': 'Failed to open file: ',
