@@ -841,7 +841,7 @@ async function openExternal(url) {
 }
 function helpWebsite() { return openExternal('https://typora.io/'); }
 function helpFeedback() { return openExternal('https://typora.io/feedback'); }
-function helpUpdate() { return openExternal('https://typora.io/#download'); }
+function helpUpdate() { about(); return checkUpdates(); }
 
 // 「新建」：打开独立的空白新窗口（当前窗口内容保留，不被覆盖）
 function newDoc() {
@@ -1049,6 +1049,148 @@ if (aboutModal) {
   aboutModal.addEventListener('mousedown', (e) => { if (e.target === aboutModal) closeAbout(); });
 }
 
+// ---- 在线更新：状态只保存在内存中，不写入用户文档 ----
+let updateState = { checking: false, downloading: false, info: null, progress: 0 };
+
+function updateEl(id) { return document.getElementById(id); }
+
+function setUpdateStatus(message, kind) {
+  const el = updateEl('update-status');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.toggle('error', kind === 'error');
+  el.classList.toggle('success', kind === 'success');
+}
+
+function renderUpdateUI() {
+  const cur = updateEl('update-current');
+  const latest = updateEl('update-latest');
+  const checkBtn = updateEl('update-check');
+  const installBtn = updateEl('update-install');
+  const releaseLink = updateEl('update-release');
+  if (cur) cur.textContent = appVersion;
+  if (latest) latest.textContent = (updateState.info && updateState.info.latestVersion) || '—';
+  if (checkBtn) {
+    checkBtn.disabled = updateState.checking || updateState.downloading;
+    checkBtn.textContent = t(updateState.checking ? '检查中...' : '检查更新');
+  }
+  if (installBtn) {
+    const show = !!(updateState.info && updateState.info.updateAvailable && updateState.info.asset);
+    installBtn.hidden = !show;
+    installBtn.disabled = updateState.downloading;
+    installBtn.textContent = updateState.downloading
+      ? tf('下载中... {percent}%', { percent: updateState.progress })
+      : t('下载并升级');
+  }
+  if (releaseLink) {
+    const url = updateState.info && updateState.info.releaseUrl;
+    releaseLink.hidden = !url;
+    if (url) releaseLink.href = url;
+  }
+}
+
+function showUpdateToast(message) {
+  let toast = document.getElementById('menu-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'menu-toast';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove('show'), 2600);
+}
+
+function applyUpdateInfo(result, silent) {
+  if (!result || !result.ok) {
+    const msg = result && result.unsupported
+      ? t('Web 版不支持在线升级，请前往 GitHub 下载桌面版。')
+      : t('检查失败');
+    setUpdateStatus(msg, 'error');
+    return false;
+  }
+  updateState.info = result;
+  if (result.updateAvailable) {
+    const msg = tf('发现新版本 {version}', { version: result.latestVersion });
+    setUpdateStatus(result.asset ? msg : t('没有找到适用于 Windows 的安装包'), result.asset ? 'success' : 'error');
+    if (silent && result.asset) showUpdateToast(msg);
+  } else {
+    setUpdateStatus(t('已是最新版本'), 'success');
+  }
+  renderUpdateUI();
+  return true;
+}
+
+async function checkUpdates(options) {
+  if (updateState.checking || updateState.downloading) return;
+  const opts = options || {};
+  updateState.checking = true;
+  setUpdateStatus(t('检查中...'));
+  renderUpdateUI();
+  try {
+    const res = await ipcRenderer.invoke('update.check', { force: !!opts.force });
+    applyUpdateInfo(res, !!opts.silent);
+  } catch (e) {
+    setUpdateStatus(t('检查失败') + '：' + (e && e.message || e), 'error');
+  } finally {
+    updateState.checking = false;
+    renderUpdateUI();
+  }
+}
+
+async function downloadAndInstall() {
+  const info = updateState.info;
+  if (!info || !info.asset) {
+    setUpdateStatus(t('没有找到适用于 Windows 的安装包'), 'error');
+    return;
+  }
+  updateState.downloading = true;
+  updateState.progress = 0;
+  setUpdateStatus(tf('下载中... {percent}%', { percent: 0 }));
+  renderUpdateUI();
+  try {
+    const res = await ipcRenderer.invoke('update.download', info);
+    if (!res || !res.ok) {
+      setUpdateStatus(t('下载失败') + (res && res.error ? '：' + res.error : ''), 'error');
+      return;
+    }
+    updateState.progress = 100;
+    setUpdateStatus(t('下载完成'), 'success');
+    renderUpdateUI();
+    const install = await ipcRenderer.invoke('update.install', res.path);
+    if (install && install.canceled) return;
+    if (install && install.ok) {
+      setUpdateStatus(t('安装程序已启动，简牍即将退出。'), 'success');
+    } else {
+      setUpdateStatus(t('下载失败') + (install && install.error ? '：' + install.error : ''), 'error');
+    }
+  } catch (e) {
+    setUpdateStatus(t('下载失败') + '：' + (e && e.message || e), 'error');
+  } finally {
+    updateState.downloading = false;
+    renderUpdateUI();
+  }
+}
+
+const updateCheckBtn = updateEl('update-check');
+if (updateCheckBtn && !updateCheckBtn._bound) {
+  updateCheckBtn._bound = true;
+  updateCheckBtn.addEventListener('click', () => checkUpdates());
+}
+const updateInstallBtn = updateEl('update-install');
+if (updateInstallBtn && !updateInstallBtn._bound) {
+  updateInstallBtn._bound = true;
+  updateInstallBtn.addEventListener('click', downloadAndInstall);
+}
+ipcRenderer.on('update.progress', (event, progress) => {
+  if (!updateState.downloading || !progress) return;
+  updateState.progress = progress.percent || 0;
+  setUpdateStatus(tf('下载中... {percent}%', { percent: updateState.progress }));
+  renderUpdateUI();
+});
+ipcRenderer.on('update.available', (event, result) => { applyUpdateInfo(result, true); });
+
 function isAboutOpen() {
   return !!aboutModal && !aboutModal.hidden;
 }
@@ -1071,6 +1213,7 @@ function about() {
   if (versionEl) versionEl.textContent = appVersion;
   const runtimeEl = document.getElementById('about-runtime');
   if (runtimeEl) runtimeEl.textContent = runtimeInfo();
+  renderUpdateUI();
   aboutModal.hidden = false;
 }
 
@@ -1325,7 +1468,7 @@ const menuHandlers = {
   toggleFocusMode, toggleTypewriterMode, toggleFullscreen,
   devTools: () => ipcRenderer.invoke('window.toggleDevTools'),
   applyTheme,
-  helpWebsite, helpFeedback, helpUpdate,
+  helpWebsite, helpFeedback, helpUpdate, checkUpdate: helpUpdate,
   showOutline: () => showTab('outline'),
   showFiles: () => showTab('files'),
   zoomIn, zoomOut, zoomReset,

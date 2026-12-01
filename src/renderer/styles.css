@@ -542,6 +542,27 @@ body.typewriter-mode #content { scroll-behavior: auto; }
 }
 .about-runtime { margin-top: 8px; }
 
+/* 关于弹窗：在线更新 */
+.update-box {
+  margin-top: 14px; padding: 12px 14px; border: 1px solid var(--ui-border);
+  border-radius: 6px; background: var(--pref-nav-bg); font-size: 12px;
+}
+.update-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.update-head strong { color: var(--app-fg); font-size: 13px; }
+.update-hint { color: var(--ui-dim); font-size: 11px; }
+.update-versions {
+  display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 10px;
+  margin-top: 8px; color: var(--app-muted);
+}
+.update-versions span:nth-child(even) { color: var(--app-fg); font-weight: 600; }
+.update-status { margin-top: 8px; min-height: 18px; color: var(--app-muted); }
+.update-status.error { color: #d14343; }
+.update-status.success { color: #2e9b5b; }
+.update-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.update-actions .modal-btn { padding: 4px 12px; font-size: 12px; }
+.update-actions a { margin-left: auto; color: var(--accent-strong); text-decoration: none; font-size: 12px; }
+.update-actions a:hover { text-decoration: underline; }
+
 /* 偏好设置弹窗：左侧分类 + 右侧选项（参照 Typora Preferences 的图像页） */
 .pref-dialog { width: min(720px, calc(100vw - 40px)); min-width: 600px; }
 .pref-body { display: flex; min-height: 360px; padding: 0; gap: 0; }

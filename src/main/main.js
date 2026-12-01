@@ -14,6 +14,8 @@ const path = require('path');
 const iconv = require('iconv-lite');
 const { fileURLToPath } = require('url');
 const { exec } = require('child_process');
+const APP_VERSION = require('../../package.json').version;
+const updater = require('./updater');
 // 复用渲染进程的文案字典：主进程对话框标题/过滤器也随界面语言切换
 const { lookup } = require('../renderer/i18n-dict');
 
@@ -270,6 +272,18 @@ app.whenReady().then(() => {
     files.slice(1).forEach((file) => openFilePathInNewWindow(file));
   } else {
     createWindow();
+  }
+  // 已安装版本默认静默检查更新；开发/自动化环境不联网，避免测试被网络阻塞。
+  if (app.isPackaged && !process.env.JIANDU_NO_AUTO_UPDATE && readSettings().autoCheckUpdate !== false) {
+    setTimeout(() => {
+      updater.checkForUpdates(APP_VERSION).then((result) => {
+        if (result && result.ok && result.updateAvailable) {
+          windows.forEach((win) => {
+            if (win && !win.isDestroyed() && win.webContents) win.webContents.send('update.available', result);
+          });
+        }
+      }).catch(() => {});
+    }, 8000);
   }
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
@@ -642,6 +656,7 @@ const DEFAULT_SETTINGS = {
   autoSaveInterval: 30,            // 草稿自动保存间隔（秒）
   saveOnSwitch: true,              // 切换文件时自动保存草稿
   recoverDrafts: true,             // 启动时提示恢复草稿
+  autoCheckUpdate: true,           // 已安装版本启动时静默检查 GitHub Releases
   onLaunch: 'new',                 // 启动时：new / restore
   defaultTab: 'files',             // 启动侧栏：outline / files
   defaultLineEnding: 'auto',       // 默认行尾：auto / lf / crlf
@@ -805,6 +820,40 @@ ipcMain.handle('settings.get', async () => ({
 }));
 
 ipcMain.handle('settings.set', async (event, partial) => writeSettings(partial));
+
+// ---- 在线更新：数据全部来自本项目公开的 GitHub Releases ----
+ipcMain.handle('update.check', async (event, options) => {
+  return updater.checkForUpdates(APP_VERSION, options || {});
+});
+
+ipcMain.handle('update.download', async (event, info) => {
+  try {
+    return await updater.downloadUpdate(info, (progress) => {
+      windows.forEach((win) => {
+        if (win && !win.isDestroyed() && win.webContents) win.webContents.send('update.progress', progress);
+      });
+    });
+  } catch (e) {
+    return { ok: false, error: String(e && e.message || e) };
+  }
+});
+
+ipcMain.handle('update.install', async (event, filePath) => {
+  if (process.env.JIANDU_UPDATE_TEST === '1') return updater.installUpdate(filePath);
+  const win = winFromEvent(event);
+  const answer = await dialog.showMessageBox(win || BrowserWindow.getFocusedWindow(), {
+    type: 'info',
+    buttons: [mt('立即升级'), mt('稍后')],
+    defaultId: 0,
+    cancelId: 1,
+    message: mt('升级前请先保存文档。点击「立即升级」后将启动安装程序并退出简牍。'),
+    detail: mtf('安装程序已下载到：{path}', { path: String(filePath || '') })
+  });
+  if (answer.response !== 0) return { ok: false, canceled: true };
+  const launched = updater.installUpdate(filePath);
+  if (launched.ok && !launched.dryRun) setTimeout(() => app.exit(0), 600);
+  return launched;
+});
 
 // ---- 自动保存草稿：崩溃/未保存内容恢复到 userData（不改动用户文件） ----
 // 草稿按「文档路径」hash 命名；无路径的新文档用 'untitled'。

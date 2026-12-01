@@ -367,6 +367,11 @@ async function handle(channelName, ...args) {
       window.open(String(args[0] || ''), '_blank', 'noopener');
       return { ok: true };
     }
+    case 'update.check':
+    case 'update.download':
+    case 'update.install': {
+      return { ok: false, unsupported: true };
+    }
     default: return { ok: false, error: 'Web 兼容层未实现：' + channelName };
   }
 }

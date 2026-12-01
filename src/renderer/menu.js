@@ -212,6 +212,7 @@ const MENU = [
     { label: '我的主题', dynamic: 'themes' }
   ]},
   { label: '帮助', items: [
+    { label: '检查更新', action: 'checkUpdate' },
     { label: '关于', action: 'about' }
   ]}
 ];

@@ -465,7 +465,34 @@ const EN = {
   '图片': 'Image',
   '图像': 'Image',
   '上传图片': 'Upload Image',
-  'UTF-8 (含 BOM)': 'UTF-8 (with BOM)'
+  'UTF-8 (含 BOM)': 'UTF-8 (with BOM)',
+
+  // ---------- 在线更新 ----------
+  '更新': 'Update',
+  '在线更新': 'Online Update',
+  '更新来源：GitHub Releases': 'Source: GitHub Releases',
+  '当前版本': 'Current Version',
+  '最新版本': 'Latest Version',
+  '查看发行说明': 'View Release Notes',
+  '尚未检查更新。': 'No update check yet.',
+  '检查更新': 'Check for Updates',
+  '检查中...': 'Checking...',
+  '检查失败': 'Update check failed',
+  '已是最新版本': 'You are up to date',
+  '发现新版本 {version}': 'New version {version} available',
+  '下载并升级': 'Download & Upgrade',
+  '下载中... {percent}%': 'Downloading... {percent}%',
+  '下载完成': 'Download complete',
+  '下载失败': 'Download failed',
+  '安装程序已启动，简牍即将退出。': 'Installer launched. Jiandu will exit shortly.',
+  'Web 版不支持在线升级，请前往 GitHub 下载桌面版。': 'Online upgrade is unavailable in the web version. Download the desktop build from GitHub.',
+  '没有找到适用于 Windows 的安装包': 'No Windows installer found in this release.',
+  '启动时自动检查更新': 'Check for updates on startup',
+  '更新信息来自 GitHub Releases；也可在「帮助 → 检查更新」手动检查。': 'Update info comes from GitHub Releases. You can also check manually via Help → Check for Updates.',
+  '立即升级': 'Upgrade Now',
+  '稍后': 'Later',
+  '升级前请先保存文档。点击「立即升级」后将启动安装程序并退出简牍。': 'Save your documents before upgrading. Clicking "Upgrade Now" will launch the installer and exit Jiandu.',
+  '安装程序已下载到：{path}': 'Installer downloaded to: {path}'
 };
 
 /** 按命名空间查询英文；未命中回退中文原文 */

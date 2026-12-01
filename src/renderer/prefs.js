@@ -17,6 +17,7 @@ const DEFAULTS = {
   autoSaveInterval: 30,
   saveOnSwitch: true,
   recoverDrafts: true,
+  autoCheckUpdate: true,
   onLaunch: 'new',               // new / restore
   defaultTab: 'files',           // outline / files
   defaultLineEnding: 'auto',
@@ -63,6 +64,7 @@ function fill(settings) {
   setVal('general-auto-save-interval', s.autoSaveInterval);
   setCheck('general-save-on-switch', s.saveOnSwitch !== false);
   setCheck('general-recover-drafts', s.recoverDrafts);
+  setCheck('general-auto-update', s.autoCheckUpdate !== false);
   setVal('general-on-launch', s.onLaunch || 'new');
   setVal('general-default-tab', s.defaultTab || 'files');
   setVal('general-encoding', s.defaultEncoding);
@@ -139,6 +141,7 @@ function collect() {
     autoSaveInterval: Math.max(5, Math.min(600, num('general-auto-save-interval', 30))),
     saveOnSwitch: chk('general-save-on-switch', true),
     recoverDrafts: chk('general-recover-drafts', true),
+    autoCheckUpdate: chk('general-auto-update', true),
     onLaunch: ['new', 'restore'].indexOf(val('general-on-launch', 'new')) >= 0 ? val('general-on-launch', 'new') : 'new',
     defaultTab: ['outline', 'files'].indexOf(val('general-default-tab', 'files')) >= 0 ? val('general-default-tab', 'files') : 'files',
     defaultEncoding: ['utf-8', 'utf-8-bom', 'gb18030', 'utf-16le', 'utf-16be', 'big5'].indexOf(val('general-encoding', 'utf-8')) >= 0 ? val('general-encoding', 'utf-8') : 'utf-8',

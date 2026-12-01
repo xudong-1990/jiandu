@@ -160,6 +160,9 @@
                 <option value="lf">Unix (LF)</option>
                 <option value="crlf">Windows (CRLF)</option>
               </select></label>
+            <h3 data-i18n="更新"></h3>
+            <label class="pref-check"><input id="general-auto-update" type="checkbox" checked /><span data-i18n="启动时自动检查更新"></span></label>
+            <p class="pref-hint" data-i18n="更新信息来自 GitHub Releases；也可在「帮助 → 检查更新」手动检查。"></p>
           </div>
           <!-- 编辑器 -->
           <div class="pref-panel" data-pref-panel="editor" hidden>
@@ -290,6 +293,22 @@
         </div>
         <div class="about-platform" data-i18n="桌面：Windows / macOS / Linux　·　Web：静态部署 / iframe 嵌入"></div>
         <div class="about-runtime"><span data-i18n="运行环境："></span><span id="about-runtime">—</span></div>
+        <div class="update-box">
+          <div class="update-head">
+            <strong data-i18n="在线更新"></strong>
+            <span class="update-hint" data-i18n="更新来源：GitHub Releases"></span>
+          </div>
+          <div class="update-versions">
+            <span data-i18n="当前版本"></span><span id="update-current">—</span>
+            <span data-i18n="最新版本"></span><span id="update-latest">—</span>
+          </div>
+          <div id="update-status" class="update-status" data-i18n="尚未检查更新。"></div>
+          <div class="update-actions">
+            <button type="button" class="modal-btn" id="update-check" data-i18n="检查更新"></button>
+            <button type="button" class="modal-btn primary" id="update-install" data-i18n="下载并升级" hidden></button>
+            <a id="update-release" href="#" target="_blank" rel="noopener" data-i18n="查看发行说明"></a>
+          </div>
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="modal-btn primary" id="about-close" data-i18n="知道了"></button>
