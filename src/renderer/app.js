@@ -601,6 +601,9 @@ async function openFilePath(filePath, encoding) {
   resetHistory();
   markSaved();
   document.title = path.basename(filePath) + ' - 简牍';
+  // 打开文件默认切到「大纲」Tab（对照打开文件夹默认切到「文件」Tab）。
+  // 不强制展开侧边栏：尊重用户当前的折叠状态，只切换激活的面板。
+  setActiveTab('outline');
   if (window.__fileOps) window.__fileOps.addRecent(filePath).catch(() => {});
   return true;
 }

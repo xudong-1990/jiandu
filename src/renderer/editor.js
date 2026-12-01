@@ -1398,6 +1398,24 @@ class Editor {
           return;
         }
       }
+      // 跨块选区删除：浏览器对跨 contenteditable 块的选区执行原生删除时，
+      // 只会修改 DOM 文本、不会合并块，随后逐块 _syncBlock 会互相触发重渲染而卡死。
+      // 这里在源码层一次性完成「首尾块保留选中前/后的文字、删除中间块」，再整体重渲染。
+      if ((e.key === 'Backspace' || e.key === 'Delete') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.rangeCount) {
+          const range = sel.getRangeAt(0);
+          const startBlock = this._closestBlock(range.startContainer);
+          const endBlock = this._closestBlock(range.endContainer);
+          if (startBlock && endBlock && startBlock !== endBlock
+              && this.container.contains(startBlock) && this.container.contains(endBlock)
+              && startBlock.dataset.frozen !== '1' && endBlock.dataset.frozen !== '1') {
+            e.preventDefault();
+            this._deleteBlockRange(startBlock, endBlock, range);
+            return;
+          }
+        }
+      }
       // 空段落（点击块外留白插入的空行，或回车产生的空行）用退格/删除键删掉：
       // 浏览器对 <p><br></p> 的默认退格不会合并块，需自己删，否则误插入的空行清不掉。
       if ((e.key === 'Backspace' || e.key === 'Delete') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -1721,7 +1739,9 @@ class Editor {
     const body = el.textContent.replace(/\n/g, '').trim();
     // 待确认的 fence：把当前输入原样作为源码（``` 或 ```lang），等回车转成代码块
     if (b.type === 'fence_pending') return body;
-    if (b.type === 'heading_open') return '#'.repeat(b.level || 1) + ' ' + body;
+    // 标题内容被删空：返回空源，让 _syncBlock 判定为段落并重渲染，
+    // 这样 # 标记（data-marker 伪元素）随块类型一起消失（Typora 行为）。
+    if (b.type === 'heading_open') return body ? '#'.repeat(b.level || 1) + ' ' + body : '';
     if (b.type === 'bullet_list_open' || b.type === 'ordered_list_open') {
       // 只取当前列表的直接子 <li>，不能 querySelectorAll('li')（会连嵌套子列表的 li 一起取，
       // 使父项文本变成「父项子项」）。嵌套列表用缩进递归还原。
@@ -1831,11 +1851,23 @@ class Editor {
     }
   }
 
-  /** 表格内回车：在当前行后插入新行并聚焦其首格 */
+  /** 表格内回车：最后一行跳到表外新建普通段落；其余行在当前行后插入新行 */
   _tableEnter(blockEl, cell) {
     const tr = cell.closest('tr');
     if (!tr) return;
     const tbody = tr.closest('tbody');
+    const table = cell.closest('table');
+    // Typora：在表格最后一行按回车，跳到表格外新增一个普通段落行，
+    // 而不是在表格里再加一行。这样连续录入后可以自然接着写正文。
+    const isLastRow = tbody
+      ? (tr.parentElement === tbody && tr === tbody.rows[tbody.rows.length - 1])
+      : (table && tr === table.rows[table.rows.length - 1]);
+    if (isLastRow) {
+      const idx = Number(blockEl.dataset.index);
+      this._syncBlock(blockEl, false); // 先把当前单元格编辑同步进源码，再插段落
+      this._insertEmptyBlockAfter(idx);
+      return;
+    }
     const newRow = document.createElement('tr');
     const colCount = tr.querySelectorAll('td,th').length;
     for (let i = 0; i < colCount; i++) {
@@ -2631,7 +2663,9 @@ class Editor {
     }
     if (action === 'reformat_table') {
       // Typora reformatTable：清掉用户自定义的列宽/对齐样式，表格回到等宽排版
-      const html = this._renderTableHTML(this._tableSource(block));
+      // 先剥离列宽注释前缀（它不是表格源码，传给 _renderTableHTML 会产生多余 html_block）
+      const tableSrc = this._tableSource(block).replace(/^<!--\s*jiandu-table-widths:[^\n]*-->\s*\n?/, '');
+      const html = this._renderTableHTML(tableSrc);
       block.innerHTML = html;
       this._syncBlock(block, false);
       this._focusCell(block.querySelector('td,th'));
@@ -2760,6 +2794,66 @@ class Editor {
   }
 
   // ---------- 光标 ----------
+
+  /**
+   * 计算某个 DOM 节点/偏移在该块可见文本中的字符偏移。
+   * 用于跨块删除时确定「选区前 / 选区后」各保留多少文字。
+   */
+  _textOffsetInBlock(block, container, offset) {
+    try {
+      const pre = document.createRange();
+      pre.selectNodeContents(block);
+      pre.setEnd(container, offset);
+      // <br> 的 toString 是换行符，需剔除；这里只取可见字符数
+      return pre.toString().replace(/\n/g, '').length;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  /**
+   * 跨块选区删除：把 startBlock 选区之前的文字与 endBlock 选区之后的文字合并，
+   * 删除其间的所有块。整体改源码后 renderAll，避免浏览器原生跨块删除的块残留与同步卡死。
+   */
+  _deleteBlockRange(startBlock, endBlock, range) {
+    const si = Number(startBlock.dataset.index);
+    const ei = Number(endBlock.dataset.index);
+    if (!(si >= 0 && ei >= si && ei < this.blocks.length)) return;
+    const headText = startBlock.textContent.replace(/\n/g, '');
+    const tailText = endBlock.textContent.replace(/\n/g, '');
+    const headKeep = this._textOffsetInBlock(startBlock, range.startContainer, range.startOffset);
+    const tailKeepFrom = this._textOffsetInBlock(endBlock, range.endContainer, range.endOffset);
+    this._deleteBlockRangeByOffset(si, ei, headText.slice(0, headKeep), tailText.slice(tailKeepFrom));
+  }
+
+  /**
+   * 跨块删除的源码层实现：保留首块的前 headChars 字、尾块的 tailChars 之后的字，
+   * 删除中间所有块。与 DOM Range 解耦，便于在自动化环境直接验证。
+   */
+  _deleteBlockRangeByOffset(si, ei, headText, tailText) {
+    if (!(si >= 0 && ei > si && ei < this.blocks.length)) return false;
+    const headPart = String(headText || '');
+    const tailPart = String(tailText || '');
+    const prefixOf = (b, text) => {
+      if (!text) return '';
+      if (b.type === 'heading_open') return '#'.repeat(b.level || 1) + ' ';
+      if (b.type === 'bullet_list_open') return '- ';
+      if (b.type === 'ordered_list_open') return '1. ';
+      if (b.type === 'blockquote_open') return '> ';
+      return '';
+    };
+    const startPrefix = prefixOf(this.blocks[si], headPart);
+    let merged = startPrefix + headPart + tailPart;
+    if (!merged.trim()) merged = '';
+
+    const parts = this.blocks.map((b) => b.src);
+    parts.splice(si, ei - si + 1, merged);
+    this.source = parts.join('\n\n');
+    this.renderAll();
+    const caretIdx = Math.min(si, this.blocks.length - 1);
+    this._setCaret({ index: Math.max(0, caretIdx), offset: (startPrefix + headPart).length });
+    return true;
+  }
 
   _getCaret() {
     const sel = window.getSelection();
