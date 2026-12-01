@@ -37,6 +37,9 @@ let currentFile = null;
 let currentEncoding = 'utf-8';       // 当前文档编码（保存时沿用）
 let currentLineEnding = 'auto';      // 当前文档行尾：auto / lf / crlf
 let mode = 'preview'; // 'preview' | 'source'
+// 文档「已保存基线」：与 autoSave 的草稿基线独立。
+// 关闭窗口时需要判断的是「用户文档相对上次打开/保存是否改过」，而不是「草稿是否落盘」。
+let savedBaseline = null;
 let uiSettings = {
   sidebarWidth: 260,
   sidebarShown: true,
@@ -254,11 +257,12 @@ const DEFAULT_MD = defaultMarkdown();
 // blank=1（新建窗口）打开干净空白文档；否则显示欢迎页
 const isBlank = new URLSearchParams(location.search).get('blank') === '1';
 editor.setContent(isBlank ? '' : DEFAULT_MD);
+markSaved();
 if (isBlank) document.title = '未命名 - 简牍';
 
 // 「新建窗口」：主进程在新窗口就绪后把当前文档内容发过来
 ipcRenderer.on('load-content', (event, content) => {
-  if (typeof content === 'string') { setMarkdown(content); resetHistory(); }
+  if (typeof content === 'string') { setMarkdown(content); resetHistory(); markSaved(); }
 });
 // 主进程「全部保存」广播：每个窗口保存自己的当前文档
 ipcRenderer.on('app.save', () => { saveFile(false); });
@@ -324,6 +328,29 @@ function currentMarkdown() {
   // 不必为了统计/保存再对整篇 DOM 跑一遍 turndown 反解（打开文档时会明显拖慢）。
   return mode === 'source' ? sourceView.value : editor.source;
 }
+
+/** 记录一次「已保存」基线（打开/另存为/保存成功时调用） */
+function markSaved() {
+  savedBaseline = currentMarkdown();
+}
+
+/** 当前文档相对上次打开/保存是否有未保存修改 */
+function isDocDirty() {
+  if (savedBaseline === null) return false;
+  try { return currentMarkdown() !== savedBaseline; } catch (e) { return false; }
+}
+
+/** 关闭窗口时主进程会通过 IPC 调用这里；返回脏状态用于决定是否弹确认框 */
+window.__isDocDirty = isDocDirty;
+window.__docState = () => ({ dirty: isDocDirty(), file: currentFile });
+
+/** 关闭确认里选择「保存」时由主进程触发，写盘并更新基线；返回是否真正写入 */
+async function saveForClose() {
+  const ok = await saveFile(false);
+  if (ok) markSaved();
+  return ok;
+}
+window.__saveForClose = saveForClose;
 
 /** 按当前模式写入 Markdown 文本 */
 function setMarkdown(text) {
@@ -466,6 +493,7 @@ const fileManager = new FileManager({
       setCurrentFile(filePath);
       setMarkdown(res.content);
       resetHistory();
+      markSaved();
       document.title = path.basename(filePath) + ' - 简牍';
     } else alert(t('打开文件失败: ') + res.error);
   }
@@ -571,6 +599,7 @@ async function openFilePath(filePath, encoding) {
   currentLineEnding = read.lineEnding || 'auto';
   setMarkdown(read.content);
   resetHistory();
+  markSaved();
   document.title = path.basename(filePath) + ' - 简牍';
   if (window.__fileOps) window.__fileOps.addRecent(filePath).catch(() => {});
   return true;
@@ -586,6 +615,7 @@ async function reopenWithEncoding(encoding) {
   currentLineEnding = read.lineEnding || currentLineEnding;
   setMarkdown(read.content);
   resetHistory();
+  markSaved();
 }
 
 /** 编辑 → 换行符：把当前文档内容转换为指定行尾，后续保存沿用 */
@@ -655,6 +685,7 @@ async function saveFile(saveAs) {
     // 保存成功后清除草稿并重置自动保存基线
     await ipcRenderer.invoke('draft.clear', currentFile);
     if (autoSave) autoSave.reset(content);
+    markSaved();
     // 通知侧边栏刷新文档修改时间
     if (fileManager && typeof fileManager.refresh === 'function') fileManager.refresh();
   }
@@ -1023,6 +1054,19 @@ async function initUIState() {
   }
 }
 initUIState();
+
+// Web 端没有主进程的窗口 close 拦截，用浏览器原生 beforeunload 提醒未保存修改。
+// Electron 端不注册：它由主进程的三按钮对话框接管，避免重复弹窗。
+(function installWebCloseGuard() {
+  let inElectron = false;
+  try { inElectron = !!(typeof process !== 'undefined' && process.versions && process.versions.electron); } catch (_) {}
+  if (inElectron || typeof window === 'undefined') return;
+  window.addEventListener('beforeunload', (event) => {
+    if (!isDocDirty()) return;
+    event.preventDefault();
+    event.returnValue = ''; // Chrome 规范要求设置 returnValue 才显示原生确认框
+  });
+})();
 
 const aboutModal = document.getElementById('about-modal');
 if (aboutModal) {

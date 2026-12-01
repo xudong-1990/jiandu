@@ -3,6 +3,18 @@
 > 本文件记录已推送到 GitHub 的变更，按时间倒序排列。
 > 每次修改经确认后，由 WorkBuddy 自动追加一条并随代码一同提交。
 
+## 2026-12-01 · 关闭窗口前提醒保存未保存修改
+
+- **提交**：本轮改动。
+- **变更**：
+  - 根因：应用此前只有 `autoSave.dirty`（草稿是否落盘），没有「用户文档相对上次打开/保存是否修改」的脏状态；且两条关闭路径（点窗口 X、菜单/Ctrl+W 走 IPC）都会触发 `close` 事件但没有拦截，直接关闭导致修改丢失。
+  - `app.js` 新增文档级 `savedBaseline` 基线：`markSaved()` 在初始内容、`load-content`、打开文件、按编码重开、保存成功后记录；`isDocDirty()` 对比当前 Markdown 与基线，暴露 `__docState` / `__isDocDirty` / `__saveForClose` 供主进程调用。
+  - `main.js` 新增 `installCloseGuard(win)` 统一拦截 `close` 事件：脏时弹原生三按钮框（保存 / 不保存 / 取消）；取消保持窗口、不保存直接关闭、保存调用 `__saveForClose` 写盘后再关闭（另存为取消则不关）。用 `closingApproved` 标记放行、`__closeGuardBusy` 防重入。
+  - Web 端无主进程拦截，新增 `beforeunload` 提醒（仅非 Electron 环境注册）。
+  - `i18n-dict.js` 补 3 条译文（关闭提醒、修改丢失提示、不保存），主进程新增 `mtf()` 支持 `{name}` 占位符替换。
+  - 新增 `scripts/verify-close-unsaved.cjs`：模拟三个按钮与无修改场景，16 项断言。
+- **验证**：`verify-close-unsaved` 16/16 通过；回归 `verify-paste-markdown` 8/8、`verify-paste-isolation` 4/4、`verify-p0-toc-footnote` 10/10、`verify-p2-table` 6/6、`verify-p0-prefs` 17/17；i18n core 21/21、覆盖 417 条缺失 0、英文残留 0。
+
 ## 2026-12-01 · 发布 v0.1.1 修复版
 
 - **提交**：`c2b873c`（版本递增）。
