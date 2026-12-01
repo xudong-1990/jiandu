@@ -12,7 +12,8 @@
   - 修复表格「预览 → 源码 → 预览」后退化为普通文本：`getContent()` 改为只读同步，仅对用户输入过的块重新反解，保留原始块间分隔与文件末尾换行。用用户提供的 `111.md` 验证，往返后源码逐字一致（7103 字符），7 张表格全部保留。
   - 修复全选或选中包含块后按 Delete 删不掉：新增边界块定位，兼容 Range 端点落在编辑容器上的场景；删除后按原分隔拼接，不留多余空块。
 - **验证**：新增 `verify-no-welcome.cjs` 7/7、`verify-table-source-roundtrip.cjs` 9/9；扩展后的 `verify-block-delete.cjs` 12/12；回归表格 10/10、表格操作 6/6、Markdown 粘贴 8/8、导出 11/11、关闭提醒 16/16、侧栏 5/5；i18n 核心 21/21、端到端 19/19、英文残留 0；`111.md` 打开后大纲 10/10；`npm run build:web` 成功。
-- **待补**：安装包 SHA-256 与 Release 地址将在发布完成后补记。
+  - Windows x64 安装包 `Jiandu-0.1.2.exe`（78,539,183 字节），SHA-256：`7481f9c87f00f6f1bf20ae80edf5f05b6d2ae5bd129bc75014d3d1177fbae229`，与 GitHub 资产 digest 一致；asar 内已确认包含本轮修复代码与版本号 `0.1.2`。
+  - Release 页面公开可见：[v0.1.2](https://github.com/xudong-1990/jiandu/releases/tag/v0.1.2)，标签 `v0.1.2` 与主分支同指向 `ce1b7d0`。
 
 ## 2026-12-01 · 侧栏默认 Tab、跨块删除与表格交互优化
 
