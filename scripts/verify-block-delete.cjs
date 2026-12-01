@@ -87,6 +87,39 @@ app.whenReady().then(async () => {
   })()`);
   check('单块内删除不触发跨块拦截', single.prevented === false, JSON.stringify(single));
 
+  // ===== 4) 全选（Range 端点为编辑容器）后 Delete =====
+  const fullDoc = '第一段\n\n第二段\n\n第三段';
+  await js(`window.__ed.setContent(${JSON.stringify(fullDoc)}); true`);
+  await wait(150);
+  const selectAll = await js(`(function(){
+    const first = document.querySelector('#editor .md-block');
+    first.focus();
+    const r = document.createRange(); r.selectNodeContents(document.getElementById('editor'));
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    const evt = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true });
+    first.dispatchEvent(evt);
+    return { prevented: evt.defaultPrevented, source: window.__ed.getContent() };
+  })()`);
+  check('全选后 Delete 被拦截', selectAll.prevented === true, JSON.stringify(selectAll));
+  check('全选后文档清空', selectAll.source === '', JSON.stringify(selectAll));
+
+  // ===== 5) 选中整块（Range 端点跨越块元素）后 Delete =====
+  await js(`window.__ed.setContent('# 标题\\n\\n第一段\\n\\n## 小标题\\n\\n第二段\\n\\n末段'); true`);
+  await wait(150);
+  const wholeBlocks = await js(`(function(){
+    const blocks = Array.from(document.querySelectorAll('#editor .md-block'));
+    const a = blocks[1], b = blocks[3];
+    a.focus();
+    const r = document.createRange(); r.selectNode(a); r.setEndAfter(b);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    const evt = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true });
+    a.dispatchEvent(evt);
+    return { prevented: evt.defaultPrevented, source: window.__ed.getContent() };
+  })()`).catch((e) => ({ error: e.message, prevented: false, source: '' }));
+  check('整块选区 Delete 被拦截', wholeBlocks.prevented === true, JSON.stringify(wholeBlocks));
+  check('整块选区删除中间块并保留首尾', /^# 标题/.test(wholeBlocks.source) && /末段$/.test(wholeBlocks.source) && !/第一段|小标题/.test(wholeBlocks.source), JSON.stringify(wholeBlocks));
+  check('整块选区删除不残留多余空行', wholeBlocks.source === '# 标题\n\n末段', JSON.stringify(wholeBlocks));
+
   log('RESULT: ' + pass + ' PASS / ' + fail + ' FAIL');
   app.exit(fail ? 1 : 0);
 });

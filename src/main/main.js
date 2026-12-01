@@ -106,7 +106,7 @@ function createWindow(options = {}) {
     return { action: 'deny' };
   });
 
-  // blank=1 打开空白新文档；否则显示欢迎页
+  // 所有窗口启动都是空白文档；blank=1 仅作为自动化识别窗口的标记。
   const query = options.blank ? { blank: '1' } : {};
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), { query });
 
@@ -255,6 +255,8 @@ if (!gotSingleInstanceLock) {
 }
 
 app.whenReady().then(() => {
+  // 清理旧版本启动时自动保存的示例/欢迎草稿，避免升级后仍反复弹恢复提示。
+  purgeLegacyWelcomeDrafts();
   const files = extractFilePaths(process.argv);
   // 启动选项「重新打开上次使用的文件」：没有命令行文件时，取最近文件列表首个仍存在的文件。
   if (!files.length && readSettings().onLaunch === 'restore') {
@@ -262,7 +264,7 @@ app.whenReady().then(() => {
     if (last) files.push(last);
   }
   if (files.length) {
-    // 第一个文件复用启动窗口，避免额外留下空白欢迎页；其余文件各开一个窗口
+    // 第一个文件复用启动窗口，避免额外留下空白窗口；其余文件各开一个窗口
     const win = createWindow({ blank: true });
     openFileInWindow(win, files[0]);
     files.slice(1).forEach((file) => openFilePathInNewWindow(file));
@@ -814,10 +816,33 @@ function draftKey(filePath) {
   const crypto = require('crypto');
   return crypto.createHash('md5').update(fileKey(filePath)).digest('hex');
 }
-function draftFiles() {
-  try { return readSettings().autoSave !== false ? fsExtra.readdirSync(draftsDir()) : []; }
+function draftFiles(force) {
+  try { return (force || readSettings().autoSave !== false) ? fsExtra.readdirSync(draftsDir()) : []; }
   catch (e) { return []; }
 }
+
+/** 旧版启动欢迎页被自动保存下来的草稿：无文档路径且内容含示例标题/文案 */
+function isLegacyWelcomeDraft(data) {
+  if (!data || data.filePath) return false;
+  const md = String(data.content || '');
+  return /^#\s+(欢迎|Welcome)\s*$/m.test(md)
+    && /(学习用途|learning-oriented)/i.test(md)
+    && /(已复现的核心行为|Core behaviors reproduced)/i.test(md);
+}
+
+/** 启动时一次性清理历史欢迎草稿；真实的未保存文档草稿不受影响 */
+function purgeLegacyWelcomeDrafts() {
+  for (const name of draftFiles(true)) {
+    if (!/\.json$/.test(name)) continue;
+    const target = path.join(draftsDir(), name);
+    try {
+      if (isLegacyWelcomeDraft(JSON.parse(fs.readFileSync(target, 'utf-8')))) {
+        fs.unlinkSync(target);
+      }
+    } catch (e) { /* 忽略损坏的草稿文件 */ }
+  }
+}
+
 ipcMain.handle('draft.save', async (event, payload) => {
   try {
     const dir = draftsDir();
@@ -838,6 +863,11 @@ ipcMain.handle('draft.load', async (event, filePath) => {
     const target = path.join(draftsDir(), draftKey(filePath) + '.json');
     if (!fs.existsSync(target)) return { ok: false, notFound: true };
     const data = JSON.parse(fs.readFileSync(target, 'utf-8'));
+    // 兼容尚未经过启动清理的窗口（如第二实例）：旧欢迎草稿直接丢弃，不打扰用户。
+    if (isLegacyWelcomeDraft(data)) {
+      try { fs.unlinkSync(target); } catch (e) {}
+      return { ok: false, notFound: true };
+    }
     return { ok: true, draft: data };
   } catch (e) { return { ok: false, error: e.message }; }
 });
@@ -854,6 +884,7 @@ ipcMain.handle('draft.list', async () => {
     if (!/\.json$/.test(name)) continue;
     try {
       const data = JSON.parse(fs.readFileSync(path.join(draftsDir(), name), 'utf-8'));
+      if (isLegacyWelcomeDraft(data)) continue;
       out.push({ filePath: data.filePath || '', title: data.title || '', savedAt: data.savedAt || 0 });
     } catch (e) { /* 忽略损坏的草稿 */ }
   }

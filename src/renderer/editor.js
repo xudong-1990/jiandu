@@ -287,6 +287,8 @@ class Editor {
     this._syncTimer = null;
     this._renderSeq = 0;
     this._lastCaret = null; // 菜单点击会移走焦点，记住编辑器内最后一次光标位置
+    this.trailingNewline = false; // 原文是否以换行结尾，往返时保持
+    this._pendingSync = new WeakSet(); // DOM 已改但尚未序列化到 b.src 的块；getContent 只重解这些块
     this._bindEvents();
   }
 
@@ -294,13 +296,26 @@ class Editor {
 
   setContent(text) {
     this.source = text || '';
+    this.trailingNewline = /\n$/.test(this.source);
     this.renderAll();
   }
 
   getContent() {
-    // 以块中当前编辑内容为准进行一次同步，保证保存的是最新文本
-    this.container.querySelectorAll('.md-block:not([data-frozen="1"])').forEach((el) => this._syncBlock(el, false));
-    return this.blocks.map((b) => b.src).join('\n\n');
+    // 以块中当前编辑内容为准做一次「只读」同步：只序列化 DOM，不做语法转换/整体重渲染。
+    // 否则 hr→`* * *` 等反解差异会让 _syncBlock 中途调用 renderAll()，
+    // 替换正在遍历的 DOM，导致后续块错位、表格被当成普通文本（典型：切换到源码页）。
+    const blocks = Array.prototype.slice.call(
+      this.container.querySelectorAll('.md-block:not([data-frozen="1"])')
+    );
+    blocks.forEach((el) => this._syncBlock(el, false, { readOnly: true }));
+    return this._joinSource();
+  }
+
+  /** 按解析时记录的块间分隔拼回 Markdown（段落紧接列表时为单换行） */
+  _joinSource() {
+    const blocks = this.blocks;
+    const out = blocks.map((b, i) => b.src + (i < blocks.length - 1 ? (b.sep || '\n\n') : '')).join('');
+    return this.trailingNewline && out && !/\n$/.test(out) ? out + '\n' : out;
   }
 
   /** 选区对应的 Markdown 源（右键菜单「复制为 Markdown」用） */
@@ -466,7 +481,7 @@ class Editor {
       yamlBlock = {
         index: 0, type: 'frontmatter', level: 0, headingText: '', lang: '',
         src: yamlSrc, html: '<pre class="md-yaml">' + esc + '</pre>',
-        frozen: false, mathSources: [], isMathBlock: false
+        sep: '\n\n', frozen: false, mathSources: [], isMathBlock: false
       };
       src = src.slice(fm[0].length);
     }
@@ -517,6 +532,23 @@ class Editor {
       mergedGroups.push(g);
     });
 
+    // 记录块之间的原始分隔：多数 Markdown 用空行（\n\n），但「段落紧接列表」
+    // 等情况只有一个换行（\n）。若统一按 \n\n 拼接，切源码时会凭空多出空行。
+    const starts = mergedGroups.map((g) => {
+      const m = g[0] && g[0].map;
+      return Array.isArray(m) && m.length === 2 ? m[0] : null;
+    });
+    // 不能用 token.map 的结束行：列表等块的 map 会把后面的空行也包含进去。
+    // 用「本块源码行数」推算真实结束位置，再读取到下一块之间的原始空行。
+    const sepFor = (i, text) => {
+      const cur = starts[i];
+      const next = starts[i + 1];
+      if (cur == null || next == null) return '\n\n';
+      const end = cur + String(text || '').replace(/\n+$/, '').split('\n').length;
+      if (next <= end) return '\n';
+      return '\n' + sourceLines.slice(end, next).join('\n') + '\n';
+    };
+
     const parsed = mergedGroups.map((g, index) => {
       const first = g[0];
       const type = first.type;
@@ -537,7 +569,7 @@ class Editor {
           const tocBlock = {
             index, type: 'toc', level: 0, headingText: '', lang: '',
             src: '[TOC]', html: '<div class="md-toc" data-md-toc></div>',
-            frozen: true, mathSources: [], isMathBlock: false
+            sep: sepFor(index, '[TOC]'), frozen: true, mathSources: [], isMathBlock: false
           };
           return tocBlock;
         }
@@ -587,7 +619,9 @@ class Editor {
       // 表格改为可编辑（Typora 式单元格直接打字），不再冻结
       const frozen = type === 'fence' && DIAGRAM_RE.test(lang.trim().split(/\s+/)[0]);
 
-      return { index, type, level, headingText, lang, src: srcText, html, frozen, mathSources, isMathBlock };
+      // token.map 的结束行可能把块后的空行也切进来；块间由 join('\n\n') 统一分隔，
+      // 这里必须去掉尾部换行，否则「预览→源码」会凭空多出空行。
+      return { index, type, level, headingText, lang, src: srcText.replace(/\n+$/, ''), sep: sepFor(index, srcText), html, frozen, mathSources, isMathBlock };
     }).map((b, i) => { b.index = yamlBlock ? i + 1 : i; return b; });
     // 末尾的空段落无法用 markdown-it token 表达，但源码里 "_recomputeSource" 写出的
     // 结尾空行必须保留，否则重渲染（Mermaid/MathJax 就绪后）会把用户点击产生的空行吃掉。
@@ -595,7 +629,7 @@ class Editor {
         && (!parsed.length || parsed[parsed.length - 1].type !== 'paragraph_open' || parsed[parsed.length - 1].src.trim())) {
       parsed.push({
         index: parsed.length, type: 'paragraph_open', level: 0, headingText: '',
-        lang: '', src: '', html: '<p><br></p>', frozen: false, mathSources: [], isMathBlock: false
+        lang: '', src: '', sep: '\n\n', html: '<p><br></p>', frozen: false, mathSources: [], isMathBlock: false
       });
     }
     if (yamlBlock) {
@@ -1405,8 +1439,8 @@ class Editor {
         const sel = window.getSelection();
         if (sel && !sel.isCollapsed && sel.rangeCount) {
           const range = sel.getRangeAt(0);
-          const startBlock = this._closestBlock(range.startContainer);
-          const endBlock = this._closestBlock(range.endContainer);
+          const startBlock = this._blockFromRangeEdge(range.startContainer, range.startOffset, false);
+          const endBlock = this._blockFromRangeEdge(range.endContainer, range.endOffset, true);
           if (startBlock && endBlock && startBlock !== endBlock
               && this.container.contains(startBlock) && this.container.contains(endBlock)
               && startBlock.dataset.frozen !== '1' && endBlock.dataset.frozen !== '1') {
@@ -1591,7 +1625,10 @@ class Editor {
       const el = active && this.container.contains(active)
         ? this._closestBlock(active)
         : null;
-      if (el) this._syncBlock(el, true);
+      if (el) {
+        this._pendingSync.add(el);
+        this._syncBlock(el, true);
+      }
     }, 80);
   }
 
@@ -1599,6 +1636,25 @@ class Editor {
     if (!node) return null;
     const el = node.nodeType === 3 ? node.parentElement : node;
     return el && el.closest ? el.closest('.md-block') : null;
+  }
+
+  /**
+   * 取 Range 某一端所属的块。全选/整块选区时 Range 端点常常是编辑容器本身，
+   * 而不是块内文本节点；此时按 childNodes 偏移找到边界处第一个/最后一个块。
+   */
+  _blockFromRangeEdge(node, offset, atEnd) {
+    const direct = this._closestBlock(node);
+    if (direct && this.container.contains(direct)) return direct;
+    if (!node || node !== this.container) return null;
+    const kids = Array.prototype.slice.call(node.childNodes);
+    let i = atEnd ? Math.min(offset - 1, kids.length - 1) : Math.max(offset, 0);
+    const step = atEnd ? -1 : 1;
+    while (i >= 0 && i < kids.length) {
+      const block = this._closestBlock(kids[i]);
+      if (block && this.container.contains(block)) return block;
+      i += step;
+    }
+    return null;
   }
 
   /**
@@ -1941,8 +1997,20 @@ class Editor {
     };
   }
 
-  _syncBlock(el, debounce) {
-    if (this._justTransformed === el) return; // 刚做就地转换，忽略紧随的同步事件
+  /**
+   * 块内容同步入口。readOnly=true 只重解「DOM 改过但尚未写回 b.src」的块：
+   * 未改过的块保留解析时从原文切出的 b.src（含反引号/加粗等精确写法），
+   * 否则每次切源码都会用 turndown 重写整篇文档并丢失原始 Markdown 写法。
+   */
+  _syncBlock(el, debounce, options) {
+    const readOnly = !!(options && options.readOnly);
+    if (readOnly && !this._pendingSync.has(el)) return;
+    try { return this._syncBlockImpl(el, debounce, readOnly); }
+    finally { if (readOnly) this._pendingSync.delete(el); }
+  }
+
+  _syncBlockImpl(el, debounce, readOnly) {
+    if (this._justTransformed === el && !readOnly) return; // 刚做就地转换，忽略紧随的同步事件
     // LaTeX 源码编辑态的 textarea 用的是 value 而非 textContent，
     // 任何同步（保存快照、切源码）都不能把它当成空块反解掉。
     if (el.dataset.mathEdit === '1') return;
@@ -2013,7 +2081,7 @@ class Editor {
       } else this._rebuildOutline();
       return;
     } else {
-      const rawType = this._detectBlockSyntax(rawText);
+      const rawType = readOnly ? null : this._detectBlockSyntax(rawText);
       if (rawType && rawType !== b.type) {
         // 用户键入了 ## / - / > / ``` 等块语法：就地把当前块 DOM 变成目标类型
         if (this._transformBlock(b, el, rawType, rawText)) return;
@@ -2048,7 +2116,7 @@ class Editor {
         src = src.replace(/\\\\([()\[\]])/g, '\\$1');
         // inline 标记刚输入完整且块内尚无渲染元素：用原始文本即时渲染
         const hasRenderedInline = el.querySelector('strong, em, code, a, del, mjx-container, img');
-        if (!hasRenderedInline && this._hasCompleteInline(rawText) && rawText !== b.src) {
+        if (!readOnly && !hasRenderedInline && this._hasCompleteInline(rawText) && rawText !== b.src) {
           src = rawText;
           rerender = true;
         }
@@ -2061,30 +2129,35 @@ class Editor {
         && b.src.replace(/\s+/g, ' ').trim() === src.replace(/\s+/g, ' ').trim()) {
       src = b.src;
     }
+    // 只读反解时，turndown 对 ul/ol 会在前后补空行；块边界已经用 \n\n 拼接，
+    // 这里不去掉就会在切源码时凭空多出空行。正常输入路径保留原行为。
+    if (readOnly) src = src.replace(/^\n+|\n+$/g, '');
     b.src = src;
     this._recomputeSource();
 
-    const newType = this._detectType(src);
-    // 待确认的 fence：源码以 ``` 开头会被 _detectType 判为 fence，但此时不能整体
-    // 重渲染，否则会破坏「浅色待确认、回车才进入代码块」的状态。
-    const keepPending = b.type === 'fence_pending' || b.type === 'math_pending';
-    if (!keepPending && (rerender || (newType && newType !== b.type))) {
-      // 块语义或 inline 渲染结果变了：整体重渲染并恢复光标
-      const caret = this._getCaret();
-      this.renderAll();
-      if (caret) this._setCaret(caret);
-      return;
-    }
-    b.headingText = b.type === 'heading_open' ? src.replace(/^#{1,6}\s+/, '') : '';
+    if (!readOnly) {
+      const newType = this._detectType(src);
+      // 待确认的 fence：源码以 ``` 开头会被 _detectType 判为 fence，但此时不能整体
+      // 重渲染，否则会破坏「浅色待确认、回车才进入代码块」的状态。
+      const keepPending = b.type === 'fence_pending' || b.type === 'math_pending';
+      if (!keepPending && (rerender || (newType && newType !== b.type))) {
+        // 块语义或 inline 渲染结果变了：整体重渲染并恢复光标
+        const caret = this._getCaret();
+        this.renderAll();
+        if (caret) this._setCaret(caret);
+        return;
+      }
+      b.headingText = b.type === 'heading_open' ? src.replace(/^#{1,6}\s+/, '') : '';
 
-    if (debounce) {
-      clearTimeout(this._syncTimer);
-      this._syncTimer = setTimeout(() => {
+      if (debounce) {
+        clearTimeout(this._syncTimer);
+        this._syncTimer = setTimeout(() => {
+          this._rebuildOutline();
+          this.hooks.onSourceChange && this.hooks.onSourceChange(this.source);
+        }, 120);
+      } else {
         this._rebuildOutline();
-        this.hooks.onSourceChange && this.hooks.onSourceChange(this.source);
-      }, 120);
-    } else {
-      this._rebuildOutline();
+      }
     }
   }
 
@@ -2099,7 +2172,7 @@ class Editor {
   }
 
   _recomputeSource() {
-    this.source = this.blocks.map((b) => b.src).join('\n\n');
+    this.source = this._joinSource();
   }
 
   /**
@@ -2799,7 +2872,11 @@ class Editor {
    * 计算某个 DOM 节点/偏移在该块可见文本中的字符偏移。
    * 用于跨块删除时确定「选区前 / 选区后」各保留多少文字。
    */
-  _textOffsetInBlock(block, container, offset) {
+  _textOffsetInBlock(block, container, offset, atEnd) {
+    // 全选时端点是编辑容器本身：起点保留 0 个字符，终点保留整块后面的字符（无）。
+    if (container === this.container) {
+      return atEnd ? block.textContent.replace(/\n/g, '').length : 0;
+    }
     try {
       const pre = document.createRange();
       pre.selectNodeContents(block);
@@ -2821,8 +2898,8 @@ class Editor {
     if (!(si >= 0 && ei >= si && ei < this.blocks.length)) return;
     const headText = startBlock.textContent.replace(/\n/g, '');
     const tailText = endBlock.textContent.replace(/\n/g, '');
-    const headKeep = this._textOffsetInBlock(startBlock, range.startContainer, range.startOffset);
-    const tailKeepFrom = this._textOffsetInBlock(endBlock, range.endContainer, range.endOffset);
+    const headKeep = this._textOffsetInBlock(startBlock, range.startContainer, range.startOffset, false);
+    const tailKeepFrom = this._textOffsetInBlock(endBlock, range.endContainer, range.endOffset, true);
     this._deleteBlockRangeByOffset(si, ei, headText.slice(0, headKeep), tailText.slice(tailKeepFrom));
   }
 
@@ -2846,9 +2923,12 @@ class Editor {
     let merged = startPrefix + headPart + tailPart;
     if (!merged.trim()) merged = '';
 
-    const parts = this.blocks.map((b) => b.src);
-    parts.splice(si, ei - si + 1, merged);
-    this.source = parts.join('\n\n');
+    // 保留原有块间分隔；整段删空时不留一个空块，避免多出两行空行。
+    const parts = this.blocks.map((b) => ({ src: b.src, sep: b.sep }));
+    if (merged) parts.splice(si, ei - si + 1, { src: merged, sep: this.blocks[ei].sep || '\n\n' });
+    else parts.splice(si, ei - si + 1);
+    const joined = parts.map((b, i) => b.src + (i < parts.length - 1 ? (b.sep || '\n\n') : '')).join('');
+    this.source = this.trailingNewline && joined && !/\n$/.test(joined) ? joined + '\n' : joined;
     this.renderAll();
     const caretIdx = Math.min(si, this.blocks.length - 1);
     this._setCaret({ index: Math.max(0, caretIdx), offset: (startPrefix + headPart).length });

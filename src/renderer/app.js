@@ -226,39 +226,11 @@ editorEl.addEventListener('paste', (e) => {
   imageSettings.pasteClipboardImage();
 }, true);
 
-function defaultMarkdown() {
-  return [
-    t('# 欢迎'),
-    '',
-    t('这是一个**学习用途**的 Markdown 编辑器重建版。预览区可以直接编辑——标题、粗体、代码会就地渲染。左下角「源码 / 预览」可切换模式。'),
-    '',
-    t('## 已复现的核心行为'),
-    '',
-    t('- 同页块级所见即所得渲染（含行内数学，可直接编辑）'),
-    t('- 左侧大纲目录（点击标题跳转）'),
-    t('- 文件树与 Quick Open'),
-    t('- 代码高亮 / 数学 / 图表'),
-    '',
-    '```js',
-    'console.log("hello");',
-    '```',
-    '',
-    t('### 数学示例'),
-    '',
-    t('行内公式 $E = mc^2$ 可以直接在预览里编辑；独立公式块也可编辑。'),
-    '',
-    '$$',
-    '\\int_0^1 x^2 dx = \\frac{1}{3}',
-    '$$'
-  ].join('\n');
-}
-const DEFAULT_MD = defaultMarkdown();
-
-// blank=1（新建窗口）打开干净空白文档；否则显示欢迎页
-const isBlank = new URLSearchParams(location.search).get('blank') === '1';
-editor.setContent(isBlank ? '' : DEFAULT_MD);
+// 启动即空白文档：不展示示例/欢迎页，也避免示例内容被自动保存后反复提示恢复草稿。
+// blank=1 仅作为自动化脚本识别窗口的标记，不再决定初始内容。
+editor.setContent('');
 markSaved();
-if (isBlank) document.title = '未命名 - 简牍';
+document.title = t('未命名') + ' - 简牍';
 
 // 「新建窗口」：主进程在新窗口就绪后把当前文档内容发过来
 ipcRenderer.on('load-content', (event, content) => {
@@ -1048,8 +1020,8 @@ async function initUIState() {
     if (uiSettings.typewriterMode) toggleTypewriterMode();
     applyPrefSettings(uiSettings);
     if (!currentFile) applyNewDocFilePrefs();
-    // 启动时检测草稿：先把当前内容设为自动保存基线，
-    // 否则欢迎页初始化会被判成「有改动」，30 秒后又写回草稿，每次启动都弹提示。
+    // 启动时检测草稿：先把当前空白内容设为自动保存基线，
+    // 避免初始化过程被误判成「有改动」而写回草稿。
     if (autoSave) {
       autoSave.reset(currentMarkdown());
       setTimeout(() => { autoSave.offerRestore().catch(() => {}); }, 500);

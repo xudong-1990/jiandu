@@ -39,6 +39,7 @@ Thumbs.db
 # ---- 验证脚本调试产物 ----
 scripts/_*.docx
 scripts/_*.png
+.verify-userdata-*/
 
 # ---- 本地环境覆盖 ----
 .env

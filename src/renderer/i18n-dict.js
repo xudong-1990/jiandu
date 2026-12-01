@@ -75,7 +75,7 @@ const EN = {
   '大纲视图': 'Outline view',
   '启动选项': 'Startup',
   '启动时': 'On startup',
-  '打开新文件（欢迎页）': 'Open a new file (welcome page)',
+  '打开新文件': 'Open a new file',
   '重新打开上次使用的文件': 'Reopen last used file',
   '保存与恢复': 'Save & Restore',
   '启用自动保存草稿': 'Enable automatic draft saving',

@@ -1,6 +1,6 @@
 {
   "name": "jiandu",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "简牍 Jiandu - a learning-only reconstruction of core Markdown editor features, built from static REA evidence.",
   "main": "src/main/main.js",
   "private": true,
