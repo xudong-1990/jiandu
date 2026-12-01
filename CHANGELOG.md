@@ -5,7 +5,7 @@
 
 ## 2026-12-01 · 发布 v0.2.0（在线检查更新）
 
-- **提交**：本轮改动（功能提交哈希发布后补记）。
+- **提交**：`b338393`。
 - **变更**：
   - 按 SemVer 将版本号从 `0.1.2` 递增 minor 至 `0.2.0`，同步 `package.json` 与 `package-lock.json`；本版新增「在线检查更新」功能。
   - 新增 `src/main/updater.js`：只从本项目公开 GitHub Releases API（`https://api.github.com/repos/xudong-1990/jiandu/releases/latest`）读取最新版本信息，做语义版本比较，流式下载安装包并启动安装；不上传任何用户文档或本地数据。
