@@ -839,7 +839,7 @@ ipcMain.handle('update.download', async (event, info) => {
 });
 
 ipcMain.handle('update.install', async (event, filePath) => {
-  if (process.env.JIANDU_UPDATE_TEST === '1') return updater.installUpdate(filePath);
+  if (process.env.JIANDU_UPDATE_TEST === '1') return await updater.installUpdate(filePath);
   const win = winFromEvent(event);
   const answer = await dialog.showMessageBox(win || BrowserWindow.getFocusedWindow(), {
     type: 'info',
@@ -850,7 +850,12 @@ ipcMain.handle('update.install', async (event, filePath) => {
     detail: mtf('安装程序已下载到：{path}', { path: String(filePath || '') })
   });
   if (answer.response !== 0) return { ok: false, canceled: true };
-  const launched = updater.installUpdate(filePath);
+  let launched;
+  try {
+    launched = await updater.installUpdate(filePath);
+  } catch (e) {
+    launched = { ok: false, error: String(e && e.message || e) };
+  }
   if (launched.ok && !launched.dryRun) setTimeout(() => app.exit(0), 600);
   return launched;
 });

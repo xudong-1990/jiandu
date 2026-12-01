@@ -3,6 +3,18 @@
 > 本文件记录已推送到 GitHub 的变更，按时间倒序排列。
 > 每次修改经确认后，由 WorkBuddy 自动追加一条并随代码一同提交。
 
+## 2026-12-01 · 发布 v0.2.1 修复版（在线升级 EACCES）
+
+- **提交**：本轮改动（修复提交哈希发布后补记）。
+- **变更**：
+  - 按 SemVer 将版本号从 `0.2.0` 递增 patch 至 `0.2.1`，同步 `package.json` 与 `package-lock.json`；本版仅含问题修复，无新增功能。
+  - 修复「下载并升级」弹「A JavaScript error occurred in the main process / spawn ... EACCES」：安装包是 `perMachine` NSIS（带 UAC 提权清单），原 `spawn()` 走 CreateProcess 不触发 UAC，报 `ERROR_ELEVATION_REQUIRED`（Node 映射 EACCES）；该错误是异步 `'error'` 事件，try/catch 抓不到，导致主进程未捕获异常弹窗，界面却误显「安装程序已启动」。
+  - `updater.installUpdate` 改为 async，统一用 `shell.openPath()`（ShellExecute，会弹 UAC 授权）启动安装包；系统返回错误或异常都转成 `{ ok:false, error }`，不再向外抛错。
+  - 主进程 `update.install` IPC 同步 `await` 并加兜底捕获；渲染层失败提示改为「启动安装程序失败：…」并补英文译文，避免假装成功后退出。
+  - 新增 `scripts/verify-update-install.cjs`：mock `electron.shell` 覆盖 dryRun、文件不存在、成功启动、系统错误/异常返回与译文，7 项断言。
+- **验证**：安装启动 7/7；在线更新端到端 13/13；i18n 核心 21/21、端到端 19/19、英文残留中文 0；`npm run build:web` 成功。
+  - **待补**：安装包 SHA-256 与 Release 地址将在发布完成后补记。
+
 ## 2026-12-01 · 发布 v0.2.0（在线检查更新）
 
 - **提交**：`b338393`。

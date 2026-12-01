@@ -485,6 +485,7 @@ const EN = {
   '下载完成': 'Download complete',
   '下载失败': 'Download failed',
   '安装程序已启动，简牍即将退出。': 'Installer launched. Jiandu will exit shortly.',
+  '启动安装程序失败': 'Failed to launch installer',
   'Web 版不支持在线升级，请前往 GitHub 下载桌面版。': 'Online upgrade is unavailable in the web version. Download the desktop build from GitHub.',
   '没有找到适用于 Windows 的安装包': 'No Windows installer found in this release.',
   '启动时自动检查更新': 'Check for updates on startup',

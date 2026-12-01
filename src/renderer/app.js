@@ -1163,7 +1163,7 @@ async function downloadAndInstall() {
     if (install && install.ok) {
       setUpdateStatus(t('安装程序已启动，简牍即将退出。'), 'success');
     } else {
-      setUpdateStatus(t('下载失败') + (install && install.error ? '：' + install.error : ''), 'error');
+      setUpdateStatus(t('启动安装程序失败') + (install && install.error ? '：' + install.error : ''), 'error');
     }
   } catch (e) {
     setUpdateStatus(t('下载失败') + '：' + (e && e.message || e), 'error');

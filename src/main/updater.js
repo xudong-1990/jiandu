@@ -14,7 +14,6 @@ const fs = require('fs');
 const fsExtra = require('fs-extra');
 const path = require('path');
 const os = require('os');
-const { spawn } = require('child_process');
 
 const REPO = 'xudong-1990/jiandu';
 const DEFAULT_API = `https://api.github.com/repos/${REPO}/releases/latest`;
@@ -191,23 +190,28 @@ function downloadUpdate(info, onProgress) {
   });
 }
 
-/** 启动安装包。测试环境返回 dryRun，不实际执行。 */
-function installUpdate(filePath) {
+/**
+ * 启动安装包。测试环境返回 dryRun，不实际执行。
+ *
+ * 注意：安装包是 perMachine NSIS，带 UAC 提权清单。Windows 上必须用
+ * shell.openPath（ShellExecute）启动才会弹出管理员授权；直接 spawn /
+ * CreateProcess 会因 ERROR_ELEVATION_REQUIRED 失败（Node 报 EACCES），
+ * 且错误以异步 'error' 事件抛出，try/catch 抓不到，会导致主进程崩溃弹窗。
+ * 本函数始终返回 Promise<{ok, ...}>，绝不向外抛错。
+ */
+async function installUpdate(filePath) {
   if (process.env.JIANDU_UPDATE_TEST === '1') {
     return { ok: true, dryRun: true, path: filePath };
   }
   if (!filePath || !fs.existsSync(filePath)) return { ok: false, error: 'installer not found' };
-  if (process.platform === 'win32') {
-    try {
-      const child = spawn(filePath, [], { detached: true, stdio: 'ignore', windowsHide: false });
-      child.unref();
-      return { ok: true, pid: child.pid };
-    } catch (e) {
-      return { ok: false, error: String(e && e.message || e) };
-    }
+  try {
+    // shell.openPath 返回空字符串表示已成功交给系统打开；非空为错误描述。
+    const result = await shell.openPath(filePath);
+    if (result) return { ok: false, error: String(result) };
+    return { ok: true, path: filePath };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message || e) };
   }
-  shell.openPath(filePath).catch(() => {});
-  return { ok: true, pid: 0 };
 }
 
 module.exports = {
