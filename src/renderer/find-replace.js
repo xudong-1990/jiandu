@@ -10,6 +10,24 @@ const { t } = require('./i18n');
 const HIT_CLASS = 'md-search-hit';
 const SELECT_CLASS = 'md-search-select';
 
+/** 支持正则替换里的 $1 / $& / $` / $' / $<name>，与普通 String.replace 语义一致 */
+function expandReplacement(replacement, match) {
+  const value = String(replacement == null ? '' : replacement);
+  if (!match) return value;
+  return value.replace(/\$(\$|&|`|'|\d{1,2}|<[^>]+>)/g, (token, key) => {
+    if (key === '$') return '$';
+    if (key === '&') return match[0] || '';
+    if (key === '`') return match.input ? match.input.slice(0, match.index) : '';
+    if (key === "'") return match.input ? match.input.slice(match.index + (match[0] || '').length) : '';
+    if (key.charAt(0) === '<') {
+      const name = key.slice(1, -1);
+      return (match.groups && match.groups[name]) || '';
+    }
+    const n = Number(key);
+    return match[n] != null ? match[n] : '';
+  });
+}
+
 class FindReplace {
   constructor(editor) {
     this.editor = editor;
@@ -148,7 +166,7 @@ class FindReplace {
           let m;
           while ((m = re.exec(text))) {
             if (m[0].length === 0) { re.lastIndex++; continue; }
-            pending.push({ node, start: m.index, end: m.index + m[0].length, block });
+            pending.push({ node, start: m.index, end: m.index + m[0].length, block, match: m });
             if (re.lastIndex <= m.index) re.lastIndex++;
           }
         } else {
@@ -163,7 +181,8 @@ class FindReplace {
               const isWord = (ch) => !!ch && /[\w\u3400-\u9fff]/.test(ch);
               if (isWord(before) || isWord(after)) { from = at + Math.max(1, q.length); continue; }
             }
-            pending.push({ node, start: at, end: at + q.length, block });
+            pending.push({ node, start: at, end: at + q.length, block,
+              match: { 0: q, index: at, input: text } });
             from = at + Math.max(1, q.length);
           }
         }
@@ -178,7 +197,7 @@ class FindReplace {
         span.className = HIT_CLASS;
         after.parentNode.insertBefore(span, after);
         span.appendChild(hitNode);
-        this.hits.push({ span, block: m.block });
+        this.hits.push({ span, block: m.block, match: m.match });
       } catch (e) { /* 节点已被其它替换改动，跳过 */ }
     });
     this.hits.sort((a, b) => {
@@ -217,7 +236,7 @@ class FindReplace {
   replaceCurrent() {
     if (!this.hits.length) { this.search(); if (!this.hits.length) return false; }
     const hit = this.hits[this.current];
-    hit.span.textContent = this.replaceInput.value;
+    hit.span.textContent = expandReplacement(this.replaceInput.value, hit.match);
     this.editor._syncBlock(hit.block, false);
     const at = this.current;
     this.search();
@@ -231,7 +250,7 @@ class FindReplace {
     const n = this.hits.length;
     const blocks = new Set();
     this.hits.forEach((h) => {
-      h.span.textContent = this.replaceInput.value;
+      h.span.textContent = expandReplacement(this.replaceInput.value, h.match);
       blocks.add(h.block);
     });
     blocks.forEach((b) => this.editor._syncBlock(b, false));
@@ -241,4 +260,4 @@ class FindReplace {
   }
 }
 
-module.exports = { FindReplace };
+module.exports = { FindReplace, expandReplacement };

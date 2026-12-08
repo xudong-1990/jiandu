@@ -121,9 +121,23 @@ function markdownDestination(absFile) {
   return dest;
 }
 
+/** Markdown 链接文本里的 [ ] \ 与换行必须转义，否则文件名里出现方括号会生成坏链接 */
+function escapeAltText(text) {
+  return String(text || '').replace(/([\\\[\]])/g, '\\$1').replace(/\r?\n/g, ' ');
+}
+
+/** 含空格/括号的路径用尖括号包裹，避免生成 `![x](path with space)` 这种坏链接 */
+function formatDestination(dest) {
+  const value = String(dest || '');
+  if (/[\s()<>]/.test(value) && !/^<[\s\S]*>$/.test(value)) {
+    return '<' + value.replace(/</g, '%3C').replace(/>/g, '%3E') + '>';
+  }
+  return value;
+}
+
 function imageMarkdown(file, alt) {
   const name = alt || baseNameWithoutExt(file);
-  return '![' + name + '](' + markdownDestination(file) + ')';
+  return '![' + escapeAltText(name) + '](' + formatDestination(markdownDestination(file)) + ')';
 }
 
 /** 在当前光标处插入 Markdown 文本（预览模式走编辑器就地渲染，源码模式走 textarea） */
@@ -190,7 +204,7 @@ async function pasteClipboardImage() {
     const command = uploadCommand();
     if (command) {
       const url = await uploadTo(command, png, filename);
-      return insertMarkdown('![' + alt + '](' + url + ')');
+      return insertMarkdown('![' + escapeAltText(alt) + '](' + url + ')');
     }
     const dir = targetDirectory();
     const res = await ipcRenderer.invoke('image.saveClipboard', { dir, filename });
@@ -202,37 +216,50 @@ async function pasteClipboardImage() {
   }
 }
 
-/** 编辑 → 图像工具 → 插入本地图片 */
+/** 编辑 → 图像工具 → 插入本地图片（支持一次选择多张） */
 async function insertLocalImage() {
   await readyPromise;
   const res = await ipcRenderer.invoke('dialog.showOpenDialog', {
-    properties: ['openFile'],
+    properties: ['openFile', 'multiSelections'],
     filters: [
       { name: t('图片'), extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg'] },
       { name: t('所有文件'), extensions: ['*'] }
     ]
   });
-  if (res.canceled || !res.filePaths[0]) return false;
-  const source = res.filePaths[0];
-  // Typora：no_image_move_for_local=true 时不应用上面的保存规则
-  if (cfg.no_image_move_for_local) return insertMarkdown(imageMarkdown(source, baseNameWithoutExt(source)));
-  try {
-    const command = uploadCommand();
-    if (command) {
-      const buf = fs.readFileSync(source);
-      const url = await uploadTo(command, buf, path.basename(source));
-      return insertMarkdown('![' + baseNameWithoutExt(source) + '](' + url + ')');
+  if (res.canceled || !res.filePaths || !res.filePaths.length) return false;
+
+  const parts = [];
+  const command = uploadCommand();
+  const dir = command || cfg.no_image_move_for_local ? null : targetDirectory();
+  // 多图时提前确定文件名，避免同一毫秒内粘贴/插入互相覆盖。
+  const used = new Set();
+  for (const source of res.filePaths) {
+    try {
+      const alt = baseNameWithoutExt(source);
+      // Typora：no_image_move_for_local=true 时不应用上面的保存规则
+      if (cfg.no_image_move_for_local) {
+        parts.push(imageMarkdown(source, alt));
+        continue;
+      }
+      if (command) {
+        const buf = fs.readFileSync(source);
+        const url = await uploadTo(command, buf, path.basename(source));
+        parts.push('![' + escapeAltText(alt) + '](' + url + ')');
+        continue;
+      }
+      const wanted = path.basename(source);
+      let filename = uniqueFilename(dir, wanted);
+      while (used.has(filename)) filename = uniqueFilename(dir, filename.replace(/\.[^.]+$/, '') + '-copy' + path.extname(filename));
+      used.add(filename);
+      const saved = await ipcRenderer.invoke('image.saveLocalFile', { source, dir, filename, move: false });
+      if (!saved || !saved.ok) { notify(t('插入图片失败：') + ((saved && saved.error) || t('未知错误'))); continue; }
+      parts.push(imageMarkdown(saved.path, baseNameWithoutExt(filename)));
+    } catch (e) {
+      notify(t('插入图片失败：') + e.message);
     }
-    const dir = targetDirectory();
-    const wanted = path.basename(source);
-    const filename = uniqueFilename(dir, wanted);
-    const saved = await ipcRenderer.invoke('image.saveLocalFile', { source, dir, filename, move: false });
-    if (!saved || !saved.ok) { notify(t('插入图片失败：') + ((saved && saved.error) || t('未知错误'))); return false; }
-    return insertMarkdown(imageMarkdown(saved.path, baseNameWithoutExt(filename)));
-  } catch (e) {
-    notify(t('插入图片失败：') + e.message);
-    return false;
   }
+  if (!parts.length) return false;
+  return insertMarkdown(parts.join('\n\n'));
 }
 
 /** 粘贴网络图片 URL：按「应用到网络图片」设置决定是否下载到本地 */
@@ -249,7 +276,7 @@ async function insertWebImage(url) {
       const buf = Buffer.from(await res.arrayBuffer());
       const name = 'image-' + timestamp() + ext;
       const link = await uploadTo(command, buf, name);
-      return insertMarkdown('![image-' + timestamp() + '](' + link + ')');
+      return insertMarkdown('![' + escapeAltText(baseNameWithoutExt(name)) + '](' + link + ')');
     }
     const dir = targetDirectory();
     const filename = uniqueFilename(dir, 'image-' + timestamp() + ext);
@@ -429,7 +456,9 @@ function initImageSettings(editorInstance, options) {
     insertLocalImage,
     insertWebImage,
     targetDirectory,
-    markdownDestination
+    markdownDestination,
+    escapeAltText,
+    formatDestination
   };
 }
 

@@ -121,6 +121,7 @@ const editor = new Editor(editorEl, outlineEl, {
 window.__ed = editor; // 便于自动化验证与调试
 window.__stats = { update: updateStats, compute: (md) => stats.compute(md, readingSpeed), setReadingSpeed: (n) => { readingSpeed = Math.max(1, Number(n) || 300); updateStats(); } };
 const finder = new FindReplace(editor);
+window.__findReplace = finder; // 调试/自动化入口
 window.__finder = finder;
 initTableDialog(editor);
 function runTableCommand(action) { return editor.tableCommand(action); }
@@ -393,8 +394,15 @@ function applySnapshot(s) {
   historyBusy = false;
 }
 
+/** 输入法组合期间 DOM 里的只是 preedit，不能进入撤销栈 */
+function isComposing() {
+  return !!(editor && editor._composing && !editor._composing.done);
+}
+
 function recordChange(force) {
   if (historyBusy) return;
+  // 用户主动撤消时需要先固化当前状态；普通输入历史在组合期跳过。
+  if (!force && isComposing()) return;
   const now = snapshot();
   if (!lastSnapshot || now.md === lastSnapshot.md) return;
   const t = Date.now();
@@ -411,10 +419,14 @@ function recordChange(force) {
 }
 
 function scheduleHistory() {
-  if (historyBusy) return;
+  if (historyBusy || isComposing()) return;
   clearTimeout(historyTimer);
   historyTimer = setTimeout(() => recordChange(false), 140);
 }
+
+// compositionend 之后编辑器会延迟 80ms 从 DOM 同步；这里再补一次历史记录，
+// 避免组合期被跳过的输入永远不进入撤销栈。
+editorEl.addEventListener('compositionend', () => { setTimeout(scheduleHistory, 0); });
 
 /** 打开文档等「外部替换全文」场景：清空历史，避免撤消跳回上一份文档 */
 function resetHistory() {
@@ -454,6 +466,14 @@ function editRedo() {
   refreshAvailability();
   return true;
 }
+// 调试/自动化入口：与菜单共用同一套历史状态
+window.__history = {
+  undo: editUndo,
+  redo: editRedo,
+  canUndo: () => undoStack.length > 0,
+  canRedo: () => redoStack.length > 0,
+  reset: resetHistory
+};
 
 const fileManager = new FileManager({
   treeEl,
@@ -697,10 +717,25 @@ function exportMarkdown() {
   return saveCopy(name, [{ name: 'Markdown', extensions: ['md'] }], currentMarkdown());
 }
 
+function escapeHTMLText(value) {
+  return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/** 导出时把本地图片转成 data URL，导出文件离开原目录也能显示 */
+async function inlineExportImages(html) {
+  try {
+    const res = await ipcRenderer.invoke('export.inlineImages', {
+      html, baseDir: currentFile ? path.dirname(currentFile) : ''
+    });
+    return res && res.ok && typeof res.html === 'string' ? res.html : html;
+  } catch (_) { return html; }
+}
+
 /** 生成完整 HTML 文档字符串（exportHTML / exportDOCX / exportImage 共用） */
 function buildHTML(includeStyle) {
   const body = markdownIt.render(currentMarkdown());
-  const title = currentFile ? path.basename(currentFile) : '未命名';
+  const title = escapeHTMLText(currentFile ? path.basename(currentFile) : '未命名');
   if (!includeStyle) {
     return ['<!DOCTYPE html>', '<html lang="zh-CN"><head><meta charset="utf-8"><title>' + title + '</title></head><body>', body, '</body></html>'].join('\n');
   }
@@ -713,14 +748,16 @@ function buildHTML(includeStyle) {
     '<title>' + title + '</title><style>' + css + '</style>',
     '</head><body>', body, '</body></html>'].join('\n');
 }
-function exportHTML() {
+async function exportHTML() {
   const includeStyle = !window.__prefsValues || window.__prefsValues.exportIncludeStyle !== false;
   const name = (currentFile ? path.basename(currentFile, path.extname(currentFile)) : '未命名') + '.html';
-  return saveCopy(name, [{ name: 'HTML', extensions: ['html', 'htm'] }], buildHTML(includeStyle));
+  const html = await inlineExportImages(buildHTML(includeStyle));
+  return saveCopy(name, [{ name: 'HTML', extensions: ['html', 'htm'] }], html);
 }
-function exportHTMLPlain() {
+async function exportHTMLPlain() {
   const name = (currentFile ? path.basename(currentFile, path.extname(currentFile)) : '未命名') + '.html';
-  return saveCopy(name, [{ name: 'HTML', extensions: ['html', 'htm'] }], buildHTML(false));
+  const html = await inlineExportImages(buildHTML(false));
+  return saveCopy(name, [{ name: 'HTML', extensions: ['html', 'htm'] }], html);
 }
 /**
  * Word 导出专用 HTML：把 MathJax 渲染出的 SVG 公式转成 PNG 图片，
@@ -789,7 +826,7 @@ async function buildWordHTML() {
     html = holder.innerHTML;
   } catch (_) { /* 公式转图失败时保留 TeX 文本 */ }
   finally { if (holder && holder.parentNode) holder.parentNode.removeChild(holder); }
-  return html;
+  return inlineExportImages(html);
 }
 
 async function exportDOCX() {
@@ -804,7 +841,7 @@ async function exportDOCX() {
 }
 async function exportImage() {
   const format = window.__prefsValues && window.__prefsValues.exportImageFormat === 'jpeg' ? 'jpeg' : 'png';
-  const res = await ipcRenderer.invoke('export.image', { html: buildHTML(true), format });
+  const res = await ipcRenderer.invoke('export.image', { html: await inlineExportImages(buildHTML(true)), format });
   if (res && res.ok) return true;
   if (res && res.error) alert(t('导出图片失败：') + res.error);
   return false;

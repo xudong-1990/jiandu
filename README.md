@@ -60,6 +60,16 @@ npm start
 
 > **打包说明**：`build.electronDist` 指向 `node_modules/electron/dist`，即 `npm install` 时安装的 Electron，因此只要先执行过 `npm install` 即可打包，无需预先下载 Electron 主包。打包二进制的下载走 `dist:*` 脚本注入的 npmmirror 镜像；在其他网络环境下可改为 electron-builder 的官方源。输出目录设在项目外的 `../md-editor-release/`，避免某些文件监控软件锁定项目内的 `.asar` 文件导致构建失败。
 
+#### macOS 签名与公证
+
+`dist:mac:universal` 会同时产出 x64 与 arm64 的 DMG，构建配置已开启 `hardenedRuntime`。正式对外分发前的签名/公证需要在 macOS 上准备 Apple Developer 证书，并设置以下环境变量后再执行打包：
+
+- `CSC_LINK`：开发者 ID 应用证书（`.p12`）路径或 base64 内容
+- `CSC_KEY_PASSWORD`：证书密码
+- `APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID`：用于 electron-builder 公证
+
+未配置证书时仍可打包出自用版 DMG，但首次打开会被 Gatekeeper 拦截；不要把它当作正式发布包分发。
+
 Web 版通过 `src/platform/browser/` 下的兼容层把 `electron` / `fs` / `os` / `path` 映射到浏览器 API：
 
 - `ipcRenderer.invoke` → File System Access API / localStorage / `postMessage`
@@ -123,14 +133,16 @@ Web 版保留 `window.__ed`、`window.__finder`、`window.__setCurrentFile` 等�
 - 文件树 UI + 快速打开；新建文件/文件夹、重命名、移动到回收站、右键菜单；最近文件列表
 - 打开 `.md` 等文件：拖放到图标、双击已关联文档、或直接拖入窗口；已在其他窗口打开的文件会被复用并聚焦
 - 自动保存与草稿恢复：定时把编辑内容写入 userData，非正常退出后提示恢复；手动保存后清除草稿
+- **原子保存**：文档、草稿与导出文件先写同目录临时文件再 rename 覆盖，写入中断不会留下半截文件；编码与行尾在覆盖后保持不变
 - 编码与行尾：支持 UTF-8/BOM、UTF-16LE/BE、GB18030/GBK、Big5、Shift-JIS、EUC-JP/KR、Windows-1252；可切换 CRLF/LF，保存时沿用原编码与原行尾
-- 图片粘贴与路径编辑：截图后 `Ctrl+V` 落盘并插入引用，点击图片可编辑路径、说明与标题；保存位置可配置（当前文件夹、`${filename}.assets`、自定义目录、上传命令）
+- 图片粘贴与路径编辑：截图后 `Ctrl+V` 落盘并插入引用，点击图片可编辑路径、说明与标题；保存位置可配置（当前文件夹、`${filename}.assets`、自定义目录、上传命令）；支持一次插入多张本地图片，文件名中的空格/方括号会正确转义
 
 ### 导出与主题
 
-- 导出：HTML（带样式/无样式）、PDF（页边距可配置）、Word `.docx`、PNG/JPEG 图片、Markdown 副本
+- 导出：HTML（带样式/无样式）、PDF（页边距可配置）、Word `.docx`、PNG/JPEG 图片、Markdown 副本；HTML/Word/图片导出会把本地图片内嵌为 data URL，导出文件脱离原目录仍可显示
 - 主题系统：内置 7 套主题，用 CSS 变量统一驱动界面各区域；支持导入 CSS 主题包、明暗独立主题、跟随系统明暗、用户 CSS 片段
 - 源码模式语法高亮层；智能标点与括号/引号/Markdown 定界符自动配对；英文拼写检查可切换
+- 查找替换：区分大小写、全词匹配、正则模式与 `$1` / `$&` 捕获组替换，支持逐个替换与全部替换
 - 表格：列对齐、列宽拖拽、CSV/TSV 粘贴自动填充；右键菜单与快捷键支持行列增删移动
 - **多窗口**：「新建」打开独立空白窗口；「新建窗口」在当前文档另开一份
 
@@ -176,6 +188,9 @@ env -u ELECTRON_RUN_AS_NODE -u NODE_OPTIONS ./node_modules/electron/dist/electro
 - 多语言：核心字典与回退逻辑 21 项、端到端界面 19 项、界面残留中文扫描通过
 - 在线更新：本地模拟 GitHub Releases 接口，覆盖版本检查、发现新版本、下载、安装与无更新分支（13 项）
 - 编辑器交互：块转换、IME 输入、列表回车、表格、图片编辑、右键菜单等均有对应回归脚本
+- P0 稳定性：原子保存（含编码/行尾与临时文件清理）、撤销/重做、IME 组合期历史保护 18 项验证
+- P1 增强：图片路径转义与多图插入、正则捕获组替换、导出图片内嵌、macOS 通用包配置 15 项验证
+- 性能基准：`scripts/bench-large-file.cjs` 对约 1.1 MB / 10000 节文档测量渲染、大纲与源码往返耗时
 - 导出：Word/HTML/PDF/图片端到端回归通过
 - 构建：`npm run build:web` 与各平台打包脚本可正常产出
 

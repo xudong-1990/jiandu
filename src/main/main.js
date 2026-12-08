@@ -16,6 +16,7 @@ const { fileURLToPath } = require('url');
 const { exec } = require('child_process');
 const APP_VERSION = require('../../package.json').version;
 const updater = require('./updater');
+const { atomicWriteFile } = require('./fs-utils');
 // 复用渲染进程的文案字典：主进程对话框标题/过滤器也随界面语言切换
 const { lookup } = require('../renderer/i18n-dict');
 
@@ -343,7 +344,7 @@ ipcMain.handle('export.pdf', async (event, options) => {
       preferCSSPageSize: !mm,
       margins: mm ? { top: inch, bottom: inch, left: inch, right: inch } : undefined
     });
-    await fs.promises.writeFile(res.filePath, data);
+    await atomicWriteFile(res.filePath, data);
     return { ok: true, file: res.filePath };
   } catch (e) { return { ok: false, error: e.message }; }
 });
@@ -362,7 +363,7 @@ ipcMain.handle('export.docx', async (event, payload) => {
     const buf = createDocx(html, payload && payload.title ? payload.title : '', {
       resolveImage: (src) => defaultResolveImage(src, baseDir)
     });
-    await fs.promises.writeFile(res.filePath, buf);
+    await atomicWriteFile(res.filePath, buf);
     return { ok: true, file: res.filePath };
   } catch (e) { return { ok: false, error: e.message }; }
 });
@@ -400,7 +401,7 @@ ipcMain.handle('export.image', async (event, payload) => {
     await shot.setContentSize(Math.min(size.w + 40, 3000), Math.min(size.h + 40, 8000));
     const image = await shot.webContents.capturePage();
     const data = fmt === 'jpeg' ? image.toJPEG(92) : image.toPNG();
-    await fs.promises.writeFile(res.filePath, data);
+    await atomicWriteFile(res.filePath, data);
     return { ok: true, file: res.filePath };
   } catch (e) { return { ok: false, error: e.message }; }
   finally {
@@ -408,6 +409,60 @@ ipcMain.handle('export.image', async (event, payload) => {
     if (tempFile) { try { fs.unlinkSync(tempFile); } catch (_) {} }
   }
 });
+/**
+ * 导出 HTML / 图片时把本地图片引用内嵌为 data URL，让导出文件脱离原目录也能显示。
+ * http(s)、data、blob 等远程/已内嵌资源保持原样；超过 20MB 的图片跳过，避免产出超大 HTML。
+ */
+const EXPORT_IMAGE_MIME = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif', '.bmp': 'image/bmp', '.webp': 'image/webp', '.svg': 'image/svg+xml'
+};
+function decodeHtmlEntities(value) {
+  return String(value || '')
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+}
+ipcMain.handle('export.inlineImages', async (event, payload) => {
+  try {
+    const html = String((payload && payload.html) || '');
+    const baseDir = String((payload && payload.baseDir) || '');
+    // 同时支持 src="带 空格.png"、src='...' 与无引号 src，避免导出后找不到图片。
+    const re = /(<img\b[^>]*?\bsrc\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>]+))([^>]*>)/gi;
+    const matches = [];
+    let match;
+    while ((match = re.exec(html))) {
+      const rawSrc = match[2] != null ? match[2] : (match[3] != null ? match[3] : match[4]);
+      const quote = match[2] != null ? '"' : (match[3] != null ? "'" : '');
+      matches.push({ start: match.index, end: match.index + match[0].length,
+        prefix: match[1], quote, rawSrc, suffix: match[5], full: match[0] });
+    }
+    let rewritten = html;
+    let offset = 0;
+    for (const item of matches) {
+      let replacement = item.full;
+      let src = decodeHtmlEntities(item.rawSrc);
+      if (!/^(?:data|https?|blob|cid):/i.test(src)) {
+        try { src = decodeURIComponent(src); } catch (_) { /* 保留原样 */ }
+        const local = path.isAbsolute(src) ? src : path.resolve(baseDir || process.cwd(), src);
+        const mime = EXPORT_IMAGE_MIME[path.extname(local).toLowerCase()];
+        if (mime) {
+          try {
+            const buf = await fs.promises.readFile(local);
+            if (buf.length <= 20 * 1024 * 1024) {
+              replacement = item.prefix + item.quote + 'data:' + mime + ';base64,' + buf.toString('base64') + item.quote + item.suffix;
+            }
+          } catch (_) { /* 图片不存在时保留原引用 */ }
+        }
+      }
+      const start = item.start + offset;
+      const end = item.end + offset;
+      rewritten = rewritten.slice(0, start) + replacement + rewritten.slice(end);
+      offset += replacement.length - (item.end - item.start);
+    }
+    return { ok: true, html: rewritten };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
 function waitFor(fn, timeout) {
   const start = Date.now();
   return new Promise((resolve, reject) => {
@@ -556,7 +611,7 @@ ipcMain.handle('fs.writeFile', async (event, filePath, content, options) => {
   try {
     const opts = options && typeof options === 'object' ? options : {};
     const text = applyLineEnding(content, opts.lineEnding || 'auto');
-    await fs.promises.writeFile(filePath, encodeText(text, opts.encoding || 'utf-8'));
+    await atomicWriteFile(filePath, encodeText(text, opts.encoding || 'utf-8'));
     return { ok: true };
   } catch (e) { return { ok: false, error: e.message }; }
 });
@@ -903,12 +958,12 @@ ipcMain.handle('draft.save', async (event, payload) => {
     fsExtra.ensureDirSync(dir);
     const key = draftKey(payload && payload.filePath);
     const target = path.join(dir, key + '.json');
-    fs.writeFileSync(target, JSON.stringify({
+    await atomicWriteFile(target, JSON.stringify({
       filePath: (payload && payload.filePath) || '',
       content: (payload && payload.content) || '',
       title: (payload && payload.title) || '',
       savedAt: Date.now()
-    }, null, 2), 'utf-8');
+    }, null, 2));
     return { ok: true, key, file: target };
   } catch (e) { return { ok: false, error: e.message }; }
 });
