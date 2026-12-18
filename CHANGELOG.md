@@ -3,6 +3,18 @@
 > 本文件记录已推送到 GitHub 的变更，按时间倒序排列。
 > 每次修改经确认后，由 WorkBuddy 自动追加一条并随代码一同提交。
 
+## 2026-12-18 · 修复从简牍复制 Markdown 到 PingCode 等编辑器丢格式
+
+- **提交**：本轮改动（尚未发版，版本号维持 `0.3.0`；下次发版按 SemVer 定为 patch）。
+- **背景**：同一份文档从 Typora 复制粘贴到 PingCode 能正确解析 Markdown，从简牍复制则丢标题/列表/围栏标记、软换行被合并，并混入 `select a language`、`sql` 等编辑器 UI 文字。根因是原 `editCopy` 默认走 `window.getSelection().toString()`（渲染后纯文本），而 `selectionToMarkdown` 走 turndown 反解 DOM，会折叠 softbreak 并把语言标签当正文。
+- **变更**：
+  - `editor.js` 重写 `selectionToMarkdown()`：全选直接返回与保存一致的源码；跨块选区按块 `b.src` 与 `b.sep` 拼接；单块精确选区保留 turndown 兜底，并剔除 UI 元素、用哨兵保护 softbreak。新增 `selectionToHTML()` 供剪贴板富文本通道，剔除语言标签/行号/目录等 UI 元素。
+  - `app.js` 的 `editCopy()` 改为 Typora 式双格式写入：text/plain 放 Markdown 源码、text/html 放富文本；偏好「纯文本复制时复制 Markdown 源码」开启时仍只写源码。新增 `window.__menuHandlers` 调试入口。
+  - `browser/electron.js` 为 Web 版 clipboard 补 `write({text,html})`，优先用 Async Clipboard API 写多格式，不支持时退化为纯文本。
+  - `styles.css` 给代码块语言标签加 `user-select:none`，从选区层面杜绝 UI 文字混入。
+  - 新增验证脚本 `scripts/verify-copy-markdown.cjs`（16 项）；README 同步复制行为说明。
+- **验证**：复制 Markdown 16/16；回归 P0 加固 18/18、P1 增强 15/15、导出端到端 11/11、关闭提醒 16/16、表格往返 9/9、跨块删除通过、启动空白 7/7、在线更新 13/13、导出 3/3、i18n 英文残留 0；`npm run build:web` 成功。`verify-p1-search` 首轮出现 1 次全词匹配偶发 FAIL，单独重跑 6/6 通过，属无头 Electron 时序问题，非本轮改动引入。
+
 ## 2026-12-08 · 发布 v0.3.0（P0/P1 稳定性与效率版）
 
 - **提交**：`d7228f3`（版本递增）；功能提交 `8d11978`。

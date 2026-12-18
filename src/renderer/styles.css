@@ -274,6 +274,8 @@ body.no-code-wrap #editor pre.md-fences > code { white-space: pre; }
   background: var(--code-bg); border: 1px solid transparent; border-top-color: var(--meta-border);
   border-radius: 2px; box-shadow: 0 1px 1px rgba(0,28,36,.2);
   opacity: 0; cursor: text; transition: opacity .15s;
+  /* 纯编辑器 UI，不参与选区与复制，避免 sql / select a language 混入正文 */
+  user-select: none; -webkit-user-select: none;
 }
 #editor .md-block[data-type="fence"]:hover > .code-lang-label,
 #editor .md-block[data-type="fence"]:focus-within > .code-lang-label { opacity: 1; }

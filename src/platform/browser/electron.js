@@ -437,6 +437,23 @@ const clipboard = {
     ta.remove();
     return Promise.resolve();
   },
+  /** 双格式写入：text/plain 放 Markdown 源码，text/html 放富文本（对齐 Electron clipboard.write） */
+  write(data) {
+    const text = (data && typeof data.text === 'string') ? data.text : '';
+    const html = data && typeof data.html === 'string' ? data.html : '';
+    if (!html) return clipboard.writeText(text);
+    // 优先用 Async Clipboard API 写多格式；不支持时退化为只写纯文本源码
+    try {
+      if (navigator.clipboard && typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+        const item = new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' })
+        });
+        return navigator.clipboard.write([item]).catch(() => clipboard.writeText(text));
+      }
+    } catch (e) { /* ignore */ }
+    return clipboard.writeText(text);
+  },
   readImage() {
     const wrapper = {
       isEmpty: () => !clipboardPng,

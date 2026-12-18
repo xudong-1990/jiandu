@@ -1280,11 +1280,22 @@ function selectedText() {
 }
 
 function editCopy() {
-  // 偏好设置「纯文本复制时复制 Markdown 源码」开启时，改走源码复制。
-  if (uiSettings.copyAsSource) return copyAsMarkdown();
-  const text = selectedText();
-  if (!text) return false;
-  clipboard.writeText(text);
+  if (mode === 'source') {
+    const text = selectedText();
+    if (!text) return false;
+    clipboard.writeText(text);
+    return true;
+  }
+  // Typora 行为：剪贴板同时放 Markdown 源码（text/plain）和富文本（text/html）。
+  // 这样粘贴到 PingCode/语雀等编辑器时既能识别 Markdown 结构，也能得到富文本。
+  const md = editor.selectionToMarkdown();
+  if (!md) return false;
+  if (uiSettings.copyAsSource || typeof clipboard.write !== 'function') {
+    clipboard.writeText(md);
+    return true;
+  }
+  const html = editor.selectionToHTML();
+  clipboard.write({ text: md, html: html || undefined });
   return true;
 }
 
@@ -1543,6 +1554,7 @@ const menuContext = {
     return false;
   }
 };
+window.__menuHandlers = menuHandlers; // 自动化验证 / 调试（editCopy 等剪贴板命令）
 initMenu(menuHandlers, menuContext);
 refreshDynamicMenus(); // 主题菜单在 initMenu 之后才能填入已导入主题
 // 编辑器内右键菜单（Typora 风格），与顶部菜单共用同一批命令与可用性判断

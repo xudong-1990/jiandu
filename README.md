@@ -105,6 +105,7 @@ Web 版保留 `window.__ed`、`window.__finder`、`window.__setCurrentFile` 等�
 - 空块光标放在 `<br>` 之前，避免输入法选字后首字母残留在块外
 - 块外点击留白时自动插入空段落并聚焦；连续点击不会累积空行，误插的空行可用 Backspace/Delete 删除
 - 左下角状态栏切换「源码 / 预览」：源码模式直接编辑 Markdown，切回预览重新渲染
+- **复制即 Markdown**：`Ctrl+C` 按 Typora 方式写入剪贴板双格式，`text/plain` 是原始 Markdown 源码（保留标题标记、列表、代码围栏与软换行），`text/html` 是剔除代码块语言标签等编辑器 UI 后的富文本；粘贴到 PingCode、语雀等支持 Markdown 的编辑器可正确还原格式。偏好「纯文本复制时复制 Markdown 源码」可切换为只写源码
 
 ### 语法与渲染
 

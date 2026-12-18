@@ -318,28 +318,87 @@ class Editor {
     return this.trailingNewline && out && !/\n$/.test(out) ? out + '\n' : out;
   }
 
-  /** 选区对应的 Markdown 源（右键菜单「复制为 Markdown」用） */
+  /**
+   * 选区对应的 Markdown 源。
+   *
+   * Typora 复制的是「块级 Markdown 源码」，不是渲染后 DOM 的纯文本。这里按同样
+   * 思路实现：优先用块自带的 b.src 拼接，而不是 turndown 反解 DOM。后者会把
+   * softbreak 折叠成空格、把代码块语言标签等编辑器 UI 文字当成正文复制出去。
+   */
   selectionToMarkdown() {
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount || sel.isCollapsed) return '';
     const range = sel.getRangeAt(0);
     if (!this.container.contains(range.commonAncestorContainer)) return '';
-    const holder = document.createElement('div');
-    // 选区正好落在 <strong> 等行内元素内部时，cloneContents 只拿到文本节点，
-    // 会丢掉 ** / * 等 Markdown 标记；扩大到整个行内元素再反解。
-    const anchor = range.commonAncestorContainer.nodeType === 3
-      ? range.commonAncestorContainer.parentElement
-      : range.commonAncestorContainer;
-    const inline = anchor && anchor.closest
-      ? anchor.closest('strong,b,em,i,code,a,del,s,mark,sup,sub') : null;
-    if (inline && this.container.contains(inline) && range.toString() === inline.textContent) {
-      const whole = document.createRange();
-      whole.selectNode(inline);
-      holder.appendChild(whole.cloneContents());
-    } else {
-      holder.appendChild(range.cloneContents());
+
+    // 先把 DOM 中的最新编辑只读同步回 b.src，保证复制内容与所见一致
+    const edited = Array.prototype.slice.call(
+      this.container.querySelectorAll('.md-block:not([data-frozen="1"])')
+    );
+    edited.forEach((el) => this._syncBlock(el, false, { readOnly: true }));
+
+    // 1) 全选：直接返回与保存一致的完整源码
+    const full = document.createRange();
+    full.selectNodeContents(this.container);
+    if (range.compareBoundaryPoints(Range.START_TO_START, full) <= 0
+        && range.compareBoundaryPoints(Range.END_TO_END, full) >= 0) {
+      return this.getContent();
     }
-    return td.turndown(holder.innerHTML).trim();
+
+    // 2) 定位起止块，按块源码拼接（保留 softbreak / 标题标记 / 代码围栏）
+    const startBlock = this._blockFromRangeEdge(range.startContainer, range.startOffset, false);
+    const endBlock = this._blockFromRangeEdge(range.endContainer, range.endOffset, true);
+    if (startBlock && endBlock && this.container.contains(startBlock) && this.container.contains(endBlock)) {
+      const si = Number(startBlock.dataset.index);
+      const ei = Number(endBlock.dataset.index);
+      if (si >= 0 && ei >= si && this.blocks[si] && this.blocks[ei]) {
+        // 单块内只选中一部分文字时退回 turndown，保留用户精确选区的语义
+        if (si === ei) {
+          const wholeText = (startBlock.textContent || '').replace(/\s+/g, ' ').trim();
+          const selText = (range.toString() || '').replace(/\s+/g, ' ').trim();
+          if (selText && wholeText !== selText) return this._selectionViaTurndown(range);
+        }
+        let out = '';
+        for (let i = si; i <= ei; i++) {
+          const b = this.blocks[i];
+          if (!b) continue;
+          out += b.src;
+          if (i < ei) out += (b.sep || '\n\n');
+        }
+        return out;
+      }
+    }
+    return this._selectionViaTurndown(range);
+  }
+
+  /** turndown 兜底：先剔除编辑器 UI 元素，避免语言标签/行号混入正文 */
+  _selectionViaTurndown(range) {
+    const holder = document.createElement('div');
+    holder.appendChild(range.cloneContents());
+    holder.querySelectorAll('.code-lang-label, .code-lang-input, .code-line-numbers, [data-line-no], .md-comment, .md-toc').forEach((n) => n.remove());
+    // softbreak 保护：DOM 文本节点里的 \n 经 turndown 后会变空格，先替换为哨兵再还原
+    const SENTINEL = '\uE000JDSOFTBREAK\uE001';
+    const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    let node;
+    while ((node = walker.nextNode())) texts.push(node);
+    texts.forEach((n) => {
+      if (n.nodeValue && n.nodeValue.indexOf('\n') >= 0) {
+        n.nodeValue = n.nodeValue.replace(/\n/g, SENTINEL);
+      }
+    });
+    let out = td.turndown(holder.innerHTML).trim();
+    return out.split(SENTINEL).join('\n');
+  }
+
+  /** 选区对应的富文本 HTML（供剪贴板 text/html，剔除编辑器 UI 元素） */
+  selectionToHTML() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return '';
+    const holder = document.createElement('div');
+    holder.appendChild(sel.getRangeAt(0).cloneContents());
+    holder.querySelectorAll('.code-lang-label, .code-lang-input, .code-line-numbers, [data-line-no], .md-toc').forEach((n) => n.remove());
+    return holder.innerHTML;
   }
 
   /**
