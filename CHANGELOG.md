@@ -3,9 +3,19 @@
 > 本文件记录已推送到 GitHub 的变更，按时间倒序排列。
 > 每次修改经确认后，由 WorkBuddy 自动追加一条并随代码一同提交。
 
+## 2026-12-18 · 发布 v0.3.1（复制链路修复版）
+
+- **提交**：版本递增提交（哈希发布后补记）；修复提交 `79dd363`。
+- **变更**：
+  - 按 SemVer 从 `0.3.0` 递增 patch 至 `0.3.1`，同步 `package.json` 与 `package-lock.json` 根版本两处。定版依据：本版仅含复制链路 bug 修复（从简牍复制到 PingCode 等外部编辑器丢失 Markdown 格式），无新增功能。
+  - 发布 `79dd363` 的全部复制链路修复（详见下一条记录）。
+- **验证**：修复提交 `79dd363` 的验证结果为复制 Markdown 16/16、P0 加固 18/18、P1 增强 15/15、导出端到端 11/11、关闭提醒 16/16、表格往返 9/9、跨块删除通过、启动空白 7/7、在线更新 13/13、导出 3/3、i18n 英文残留 0；`npm run build:web` 成功。`verify-p1-search` 首轮出现 1 次偶发 FAIL，单独重跑 6/6 通过，属无头 Electron 时序问题。
+- **发布**：Windows x64 安装包 `Jiandu-0.3.1.exe`（78,544,728 字节），SHA-256：`a0e42bae4a7e7c7aba124a10359037362e26d36531629b6c1b32c74ab22da3ab`；解压 asar 确认版本号 `0.3.1` 与复制链路新代码（`selectionToHTML`、`__menuHandlers`、`clipboard.write`）均已打入。
+  - Release 页面：https://github.com/xudong-1990/jiandu/releases/tag/v0.3.1
+
 ## 2026-12-18 · 修复从简牍复制 Markdown 到 PingCode 等编辑器丢格式
 
-- **提交**：本轮改动（尚未发版，版本号维持 `0.3.0`；下次发版按 SemVer 定为 patch）。
+- **提交**：`79dd363`（已随 v0.3.1 发布）。
 - **背景**：同一份文档从 Typora 复制粘贴到 PingCode 能正确解析 Markdown，从简牍复制则丢标题/列表/围栏标记、软换行被合并，并混入 `select a language`、`sql` 等编辑器 UI 文字。根因是原 `editCopy` 默认走 `window.getSelection().toString()`（渲染后纯文本），而 `selectionToMarkdown` 走 turndown 反解 DOM，会折叠 softbreak 并把语言标签当正文。
 - **变更**：
   - `editor.js` 重写 `selectionToMarkdown()`：全选直接返回与保存一致的源码；跨块选区按块 `b.src` 与 `b.sep` 拼接；单块精确选区保留 turndown 兜底，并剔除 UI 元素、用哨兵保护 softbreak。新增 `selectionToHTML()` 供剪贴板富文本通道，剔除语言标签/行号/目录等 UI 元素。
