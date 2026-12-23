@@ -380,6 +380,17 @@ class Editor {
 
   /** turndown 兜底：先剔除编辑器 UI 元素，避免语言标签/行号混入正文 */
   _selectionViaTurndown(range) {
+    // 代码宿主（围栏代码块 / YAML / 行内代码）内部是字面文本，不需要任何 Markdown
+    // 转义。若仍交给 turndown，它会把 * 转成 \*、把 \n 里的 \ 转成 \\，导致
+    // PlantUML 等代码块的部分选区复制结果被破坏。起止同处一个代码宿主时直接取原文本。
+    const codeHost = (node) => {
+      const el = node && node.nodeType === 3 ? node.parentElement : node;
+      return el && el.closest ? el.closest('pre > code, pre.md-yaml, code') : null;
+    };
+    const startHost = codeHost(range.startContainer);
+    const endHost = codeHost(range.endContainer);
+    if (startHost && startHost === endHost) return range.toString();
+
     const holder = document.createElement('div');
     holder.appendChild(range.cloneContents());
     holder.querySelectorAll('.code-lang-label, .code-lang-input, .code-line-numbers, [data-line-no], .md-comment, .md-toc').forEach((n) => n.remove());

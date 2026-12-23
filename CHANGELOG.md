@@ -3,6 +3,15 @@
 > 本文件记录已推送到 GitHub 的变更，按时间倒序排列。
 > 每次修改经确认后，由 WorkBuddy 自动追加一条并随代码一同提交。
 
+## 2026-12-23 · 修复 PlantUML 等代码块部分选区复制多出反斜杠
+
+- **提交**：本轮改动（尚未发版，版本号维持 `0.3.2`；下次发版按 SemVer 定为 patch）。
+- **背景**：复制 ```plantuml 代码块内部分文本时，`*` 变成 `\*`、`\n` 变成 `\\n`（如 `entity "chm_account\\n账号管理"`、`\* id : bigint <<PK>>`），与 Typora 复制结果不一致。根因是单块部分选区仍走 `_selectionViaTurndown()`，turndown 默认 escape 对代码字面文本做了 Markdown 转义；此前只放行了 `_`，未覆盖 `*` 与 `\`。
+- **变更**：
+  - `editor.js`：`_selectionViaTurndown()` 新增代码宿主判断——当选区起止同处 `pre > code`、`pre.md-yaml` 或行内 `code` 时，直接返回 `range.toString()` 字面文本，彻底跳过 Markdown 转义；普通文本选区仍保留 turndown 默认转义（含 `*`），避免误伤。
+  - `scripts/verify-copy-markdown.cjs` 新增 4 项 PlantUML 断言（不出现 `\*`、不出现 `\\n`、等于字面原文、保留 `* id : bigint <<PK>>`），共 24 项。
+- **验证**：复制 Markdown 24/24；回归拖选 11/11、P0 18/18、P1 15/15、查找 6/6、导出 3/3、导出端到端 11/11、关闭提醒 16/16、表格往返 9/9、跨块删除 12/12、启动空白 7/7、在线更新 13/13、i18n 核心 21/21 且缺失/英文残留均为 0；`npm run build:web` 成功。
+
 ## 2026-12-23 · 发布 v0.3.2（复制与选区体验修复版）
 
 - **提交**：`edcfe00`（版本递增）；修复提交 `4a59d84`、`9a9f353`。

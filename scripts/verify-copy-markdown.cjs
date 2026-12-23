@@ -55,6 +55,14 @@ const DOC = [
   'wx_openid：varchar(64)，唯一索引',
   '',
   'a*b 保留星号转义',
+  '',
+  '```plantuml',
+  'entity "chm_account\\n账号管理" as chm_account {',
+  '* id : bigint <<PK>>',
+  '--',
+  'wx_openid : varchar(255) 微信身份标识',
+  '}',
+  '```',
 ].join('\n');
 
 app.whenReady().then(async () => {
@@ -127,8 +135,28 @@ app.whenReady().then(async () => {
     const starBlock = allBlocks.find(b => (b.textContent || '').indexOf('a*b') >= 0);
     if (selectTextInBlock(starBlock, 'a*b')) starPart = ed.selectionToMarkdown();
 
+    // 8) PlantUML 代码块内部分选区：代码宿主内为字面文本，不做 Markdown 转义
+    const pumlCode = container.querySelector('pre[data-lang="plantuml"] > code');
+    let pumlPart = '', pumlExpected = '';
+    if (pumlCode) {
+      const walker = document.createTreeWalker(pumlCode, NodeFilter.SHOW_TEXT);
+      let txt;
+      while ((txt = walker.nextNode())) {
+        if (txt.nodeValue.indexOf('entity "chm_account') >= 0) {
+          const s = txt.nodeValue.indexOf('entity "chm_account');
+          const e = txt.nodeValue.indexOf('wx_openid');
+          const rg = document.createRange();
+          rg.setStart(txt, s); rg.setEnd(txt, e);
+          sel.removeAllRanges(); sel.addRange(rg);
+          pumlExpected = rg.toString();
+          pumlPart = ed.selectionToMarkdown();
+          break;
+        }
+      }
+    }
+
     sel.removeAllRanges();
-    return { selAll, htmlAll, source, selCross, selOne, codeInner, plainInner, codeWhole, starPart };
+    return { selAll, htmlAll, source, selCross, selOne, codeInner, plainInner, codeWhole, starPart, pumlPart, pumlExpected };
   })()`);
 
   // 1) 全选源码
@@ -161,6 +189,12 @@ app.whenReady().then(async () => {
   check('普通文本下划线选区不出现 wx\\_openid', r.plainInner === 'wx_openid', r.plainInner);
   check('整块选中行内代码保留反引号', r.codeWhole.indexOf('`wx_openid`') === 0, r.codeWhole);
   check('其他字符默认转义仍保留（*）', r.starPart === 'a\\*b', r.starPart);
+
+  // 5c) PlantUML 代码块部分选区：字面文本原样复制，无 \* 与 \\n
+  check('PlantUML 部分选区不出现 \\*', r.pumlPart.indexOf('\\*') < 0, r.pumlPart);
+  check('PlantUML 部分选区不出现 \\\\n 双反斜杠', r.pumlPart.indexOf('\\\\n') < 0, r.pumlPart);
+  check('PlantUML 部分选区等于字面原文', r.pumlPart === r.pumlExpected && r.pumlExpected.length > 20, r.pumlPart);
+  check('PlantUML 部分选区保留 * 与 <<PK>>', r.pumlPart.indexOf('* id : bigint <<PK>>') >= 0, r.pumlPart);
 
   // 6) editCopy 双格式写入剪贴板（无头环境系统剪贴板可能不可写，此时跳过）
   const viaUI = await js(`(async () => {
