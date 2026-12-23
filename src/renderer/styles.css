@@ -215,17 +215,20 @@ body.sidebar-collapsed #sidebar-resizer { display: none; }
    语法符号（## / ``` 等）用 ::before + data-marker 呈现，默认隐藏，
    仅在当前正在编辑的块（:focus）里浅色显示；回车离开块后自动隐藏。
    用伪元素而非真实文本节点，避免污染 textContent / markdown 反解 / 光标偏移。 */
+/* 常驻占位并以 opacity 显隐：若在 focus 时切换 display，会触发行内重排，
+   破坏 Chromium contenteditable 的选区锚点，导致从标题起点的跨块拖选失效。 */
 #editor .md-block :is(h1, h2, h3, h4, h5, h6)[data-marker]::before {
   content: attr(data-marker);
   color: var(--marker-fg);
   font-weight: normal;
-  display: none;
+  display: inline;
+  opacity: 0;
   white-space: pre;
   font-family: inherit;
 }
-#editor .md-block:focus :is(h1, h2, h3, h4, h5, h6)[data-marker]::before { display: inline; }
+#editor .md-block:focus :is(h1, h2, h3, h4, h5, h6)[data-marker]::before { opacity: 1; }
 /* 偏好设置「聚焦时显示源码」关闭时，始终隐藏语法标记 */
-body.hide-source-marker #editor .md-block:focus :is(h1, h2, h3, h4, h5, h6)[data-marker]::before { display: none; }
+body.hide-source-marker #editor .md-block:focus :is(h1, h2, h3, h4, h5, h6)[data-marker]::before { opacity: 0; }
 
 /* ``` 待确认态：浅色显示，回车后才进入代码块编辑 */
 #editor .md-block[data-pending-fence="1"] > p {
