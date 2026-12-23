@@ -25,6 +25,13 @@ const td = new TurndownService({
   strongDelimiter: '**'
 });
 
+// turndown 默认把 _ 转义为 \_（避免与下划线强调冲突）。简牍的行内强调用 *，
+// 且 wx_openid / user_id 这类标识符里的 _ 是字面字符；部分选区复制时若把
+// <code> 等上下文切掉，默认转义会让复制结果多出反斜杠，这里只放行下划线，
+// 其余字符仍走默认转义规则。
+const defaultEscape = td.escape.bind(td);
+td.escape = (s) => defaultEscape(s).replace(/\\_/g, '_');
+
 // 自定义围栏代码块规则：highlight.js 会在 <code> 内插入 <span>，默认规则会丢失语言标记
 td.addRule('mdFence', {
   filter: (node) => node.nodeName === 'PRE' && node.firstChild && node.firstChild.nodeName === 'CODE',
