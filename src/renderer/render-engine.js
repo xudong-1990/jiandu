@@ -184,6 +184,34 @@ const md = new MarkdownIt({
   highlight: renderFenceHTML
 });
 
+// CommonMark 规定：闭合 ** 左侧是标点、右侧不是空白/标点时不算闭合定界符。
+// 中文常见「**对接系统：**PingCode」这类「加粗内容 + 全角标点 + 紧跟正文」，
+// Typora / PingCode 会渲染为加粗，而默认 markdown-it 会把星号当字面文本显示。
+// 这里仅对 * 强调放宽：左侧为中日韩/全角标点且右侧非空白时允许闭合。
+function isCjkPunctCode(code) {
+  return (code >= 0x3000 && code <= 0x303F) || // CJK 符号与标点：。、；：！？「」『』【】《》
+         (code >= 0xFE10 && code <= 0xFE1F) || // 竖排标点
+         (code >= 0xFE30 && code <= 0xFE4F) || // CJK 兼容形式
+         (code >= 0xFF01 && code <= 0xFF60) || // 全角 ASCII 标点：，：；（）！？
+         (code >= 0xFFE0 && code <= 0xFFE6) || // 全角符号
+         code === 0x2018 || code === 0x2019 || code === 0x201C || code === 0x201D ||
+         code === 0x2014 || code === 0x2026;   // 中文弯引号、破折号、省略号
+}
+const origScanDelims = md.inline.State.prototype.scanDelims;
+md.inline.State.prototype.scanDelims = function (start, canSplitWord) {
+  const res = origScanDelims.call(this, start, canSplitWord);
+  if (!res.can_close && this.src.charCodeAt(start) === 0x2A /* * */) {
+    const prev = start > 0 ? this.src.charCodeAt(start - 1) : 0;
+    if (isCjkPunctCode(prev)) {
+      const next = start + res.length < this.posMax
+        ? this.src.charCodeAt(start + res.length)
+        : 0x20;
+      if (!/\s/.test(String.fromCharCode(next))) res.can_close = true;
+    }
+  }
+  return res;
+};
+
 // markdown-it 默认只把 fence info 的第一个空格分隔片段传给 highlight()，
 // `{.lang .numberLines}` 的选项会丢失。这里覆盖 fence 规则，把完整 info 传进去。
 md.renderer.rules.fence = function (tokens, idx) {

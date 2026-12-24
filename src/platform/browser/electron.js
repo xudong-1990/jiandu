@@ -425,6 +425,17 @@ const clipboard = {
     if (!navigator.clipboard || !navigator.clipboard.readText) return '';
     return navigator.clipboard.readText().catch(() => '');
   },
+  readHTML() {
+    if (!navigator.clipboard || !navigator.clipboard.read || typeof ClipboardItem === 'undefined') return '';
+    return navigator.clipboard.read().then((items) => {
+      for (const item of items || []) {
+        if (item.types && item.types.indexOf('text/html') !== -1) {
+          return item.getType('text/html').then((blob) => blob.text()).catch(() => '');
+        }
+      }
+      return '';
+    }).catch(() => '');
+  },
   writeText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(() => {});
     const ta = document.createElement('textarea');

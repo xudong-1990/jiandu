@@ -219,7 +219,8 @@ editorEl.addEventListener('paste', (e) => {
   const types = data && data.types ? Array.from(data.types) : [];
   const hasImage = types.some((t) => /^image\//i.test(t))
     || Array.from((data && data.files) || []).some((f) => /^image\//i.test(f.type || ''));
-  const hasText = !!(data && typeof data.getData === 'function' && data.getData('text/plain'));
+  const hasText = !!(data && typeof data.getData === 'function'
+    && (data.getData('text/plain') || data.getData('text/html')));
   if (!hasImage || hasText) return;
   if (!clipboard.readImage || clipboard.readImage().isEmpty()) return;
   e.preventDefault();
@@ -1338,12 +1339,27 @@ function insertPlainText(text) {
   }
 }
 
-function editPaste() {
-  // Typora 优先识别剪贴板图片：截图复制后 Ctrl+V / 菜单「粘贴」直接落盘并插入引用
-  const img = clipboard.readImage();
-  if (img && !img.isEmpty()) return imageSettings.pasteClipboardImage();
-  const text = clipboard.readText();
-  if (!text) return false;
+async function readClipboardText() {
+  // Electron 的 readText/readHTML 同步返回；Web 兼容层返回 Promise，统一 await。
+  let text = clipboard.readText();
+  if (text && typeof text.then === 'function') text = await text;
+  if (text) return text;
+  if (typeof clipboard.readHTML === 'function') {
+    let html = clipboard.readHTML();
+    if (html && typeof html.then === 'function') html = await html;
+    return editor.htmlToMarkdown(html);
+  }
+  return '';
+}
+
+async function editPaste() {
+  // 文本优先于图片：部分富文本来源会在同一剪贴板里同时放图片与文字。
+  const text = await readClipboardText();
+  if (!text) {
+    const img = clipboard.readImage();
+    if (img && !img.isEmpty()) return imageSettings.pasteClipboardImage();
+    return false;
+  }
   // 「应用到网络图片」：粘贴图片 URL 时按设置下载 / 上传到目标目录
   const url = text.trim();
   if (/^https?:\/\/\S+\.(png|jpe?g|gif|webp|bmp|svg)(?:[?#]\S*)?$/i.test(url)) {

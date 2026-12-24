@@ -409,6 +409,19 @@ class Editor {
     return out.split(SENTINEL).join('\n');
   }
 
+  /** 外部富文本剪贴板 → Markdown：text/plain 缺失时兜底，保留标题/加粗/列表等结构 */
+  htmlToMarkdown(html) {
+    if (!html || typeof html !== 'string') return '';
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script, style, meta, link, title, .code-lang-label, .code-lang-input, .code-line-numbers, [data-line-no], .md-toc').forEach((n) => n.remove());
+    const walker = document.createTreeWalker(doc.body, NodeFilter.SHOW_COMMENT);
+    const comments = [];
+    let node;
+    while ((node = walker.nextNode())) comments.push(node);
+    comments.forEach((n) => n.remove());
+    return td.turndown(doc.body.innerHTML).trim();
+  }
+
   /** 选区对应的富文本 HTML（供剪贴板 text/html，剔除编辑器 UI 元素） */
   selectionToHTML() {
     const sel = window.getSelection();
@@ -473,8 +486,43 @@ class Editor {
     if (this._looksLikeMarkdownPaste(text)) {
       return this._insertMarkdownPaste(text, blockEl);
     }
-    document.execCommand('insertText', false, text);
-    return false;
+    const before = this.source;
+    if (document.execCommand('insertText', false, text)) {
+      // 部分无头/Electron 环境会插入 DOM 却不触发 input，显式补一次源码同步。
+      const sel = window.getSelection();
+      const target = blockEl || this._closestBlock(sel && sel.anchorNode);
+      if (target && this.source === before) this._syncBlock(target, true);
+      return false;
+    }
+    // 无头/部分 Electron 环境下 execCommand 会返回 false；用 Range 兜底，
+    // 否则 paste 已 preventDefault，用户会看到"粘贴后完全空白"。
+    return this._insertTextAtSelection(text);
+  }
+
+  /** execCommand 不可用时的文本插入兜底；块源码显式同步，DOM 变更由观察器记录历史 */
+  _insertTextAtSelection(text) {
+    let sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !this.container.contains(sel.anchorNode)) {
+      this._focusBlockEdge(Math.max(0, this.blocks.length - 1), true);
+      sel = window.getSelection();
+    }
+    if (!sel || !sel.rangeCount) return false;
+    let range = sel.getRangeAt(0);
+    const block = this._closestBlock(range.commonAncestorContainer);
+    if (!block) return false;
+    range.deleteContents();
+    const node = document.createTextNode(text);
+    range.insertNode(node);
+    // 空段落原有的 <br> 不再需要，避免源码末尾多出空行。
+    if (block.textContent === text) {
+      block.querySelectorAll('p > br:only-child').forEach((br) => br.remove());
+    }
+    range.setStartAfter(node);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    this._syncBlock(block, true);
+    return true;
   }
 
   /**
@@ -484,6 +532,8 @@ class Editor {
    */
   _looksLikeMarkdownPaste(text) {
     if (typeof text !== 'string' || !/\n/.test(text)) return false;
+    // 空行分段也是明确的块级信号；外部 HTML 转成 Markdown 后常只有普通段落。
+    if (/\n[ \t]*\n/.test(text)) return true;
     const lines = text.split(/\r?\n/);
     let strong = 0, soft = 0;
     for (const line of lines) {
@@ -1588,8 +1638,11 @@ class Editor {
     });
 
     this.container.addEventListener('paste', (e) => {
-      // 纯文本粘贴，避免外部富文本样式污染块结构
-      const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+      // 优先 Markdown/纯文本；PingCode 等富文本来源可能只提供 text/html，
+      // 此时先转成 Markdown，避免默认 HTML 粘贴污染块模型后内容丢失。
+      const data = e.clipboardData || window.clipboardData;
+      let text = data && data.getData ? data.getData('text/plain') : '';
+      if (!text && data && data.getData) text = this.htmlToMarkdown(data.getData('text/html'));
       if (!text) return;
       const block = this._closestBlock(e.target);
       if (block && block.dataset.table === '1' && this._pasteTableCSV(block, text)) {

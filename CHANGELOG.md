@@ -3,6 +3,26 @@
 > 本文件记录已推送到 GitHub 的变更，按时间倒序排列。
 > 每次修改经确认后，由 WorkBuddy 自动追加一条并随代码一同提交。
 
+## 2026-12-24 · 修复中文标点紧跟闭合 ** 时加粗不渲染
+
+- **提交**：本轮改动（尚未发版，版本号维持 `0.3.3`；下次发版按 SemVer 定为 patch）。
+- **背景**：从 PingCode / Typora 等来源粘贴或打开 `**对接系统：**PingCode` 这类内容时，简牍按源码原样显示，不渲染为加粗。源码本身正确，根因是 markdown-it 14 的 CommonMark 严格定界符规则：闭合 `**` 左侧为标点（如全角冒号 `：`）、右侧紧跟正文时不允许闭合。
+- **变更**：
+  - `render-engine.js` 覆盖 `md.inline.State.prototype.scanDelims`，仅对 `*` 标记放宽：左侧为中日韩/全角标点（`：，。、；！？（）【】《》` 等）且右侧非空白时允许闭合；ASCII 标点与 `_` 标记仍遵循 CommonMark 原规则，不误伤 `2 * 3 * 4`、`**bold!**text`。
+  - 新增 `scripts/verify-cjk-emphasis.cjs`：验证中文标点加粗渲染、DOM→源码往返、HTML-only 粘贴渲染与 CommonMark 非回归，共 13 项。
+- **验证**：新增中文标点强调 13/13；回归 HTML 粘贴 11/11、粘贴 Markdown 8/8、复制 24/24、拖选 11/11、P0 18/18、P1 15/15、查找 6/6、导出 3/3、导出端到端 11/11、关闭提醒 16/16、表格往返 9/9、启动空白 7/7、在线更新 13/13、i18n 核心 21/21、覆盖缺失 0、英文残留 0；`npm run build:web` 成功。
+
+## 2026-12-24 · 修复 HTML-only 富文本粘贴丢失与源码空白
+
+- **提交**：本轮改动（尚未发版，版本号维持 `0.3.3`；下次发版按 SemVer 定为 patch）。
+- **背景**：将 PingCode 等富文本来源内容粘贴到简牍后，保存正常但切换源码/预览时内容消失。根因是 Ctrl+V 与 paste 事件都只读取 `text/plain`：HTML-only 剪贴板在快捷键路径被直接丢弃，右键粘贴路径则由浏览器默认插入 HTML 污染块模型。
+- **变更**：
+  - `editor.js` 新增 `htmlToMarkdown()` 清洗并转换外部 HTML（移除 script/style/注释/编辑器 UI 元素），`text/plain` 缺失时兜底；补充 `execCommand` 返回 false 或「插入 DOM 未同步源码」时的 Range 插入与显式块同步；`_looksLikeMarkdownPaste()` 识别空行分段。
+  - `app.js` 的图片/文本优先级修正为文本优先，避免图文并存时只粘图片；菜单粘贴路径补 HTML 回退。
+  - `browser/electron.js` 的 Web 兼容层补 `readHTML()`。
+  - 新增 `scripts/verify-paste-html.cjs`：验证 HTML-only 两条路径、纯文本优先、图文优先级与 HTML 安全清洗，共 11 项。
+- **验证**：新增 HTML-only 粘贴 11/11；回归粘贴 Markdown 8/8、复制 24/24、拖选 11/11、P0 18/18、P1 15/15 等全量套件与 `npm run build:web` 均通过。
+
 ## 2026-12-23 · 发布 v0.3.3（PlantUML 代码块复制修复版）
 
 - **提交**：`45203af`（版本递增）；修复提交 `a3e0f60`。
