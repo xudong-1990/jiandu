@@ -842,10 +842,14 @@ class Editor {
     // 但块真正末尾是这个 \n 之后，导致回车被当成软换行而非新建块。必须去掉。
     el.innerHTML = (b.html || '<p><br></p>').replace(/\s+$/, '');
     if (!b.frozen && el.querySelector('img')) this._decorateImages(b, el);
-    // Typora 式浅色语法标记：标题元素带 data-marker，由 CSS ::before 在聚焦时浅色显示
+    // Typora 式标题标记：data-marker 用于刚输入 ### 时的浅灰语法态，
+    // data-badge 用于常态（失焦/再点击）的 hN 小徽标，均由 CSS ::before 呈现。
     if (b.type === 'heading_open') {
       const h = el.querySelector('h1,h2,h3,h4,h5,h6');
-      if (h) h.dataset.marker = '#'.repeat(b.level || 1) + ' ';
+      if (h) {
+        h.dataset.marker = '#'.repeat(b.level || 1) + ' ';
+        h.dataset.badge = 'h' + (b.level || 1);
+      }
     }
     // 待确认的 fence（输入 ``` 但尚未回车）：标记块，浅色显示
     if (b.type === 'fence_pending') {
@@ -1502,6 +1506,17 @@ class Editor {
       if (inCode) this._scheduleFenceHighlight(el);
     });
 
+    // 由 ### + 空格触发的标题，离开当前块/编辑区后把浅灰 ### 切回 hN 徽标（Typora 行为）
+    this.container.addEventListener('focusout', (e) => {
+      const rel = e.relatedTarget;
+      // 焦点仅回到 #editor 容器（仍在编辑态），不切标记
+      if (rel === this.container) return;
+      const relBlock = rel && rel.closest ? rel.closest('.md-block') : null;
+      this.container.querySelectorAll('.md-block[data-heading-syntax="1"]').forEach((b) => {
+        if (b !== relBlock) delete b.dataset.headingSyntax;
+      });
+    });
+
     this.container.addEventListener('keydown', (e) => {
       const el = this._closestBlock(e.target);
       // 表格单元格内：contenteditable 的 keydown target 是宿主 div，
@@ -1557,6 +1572,23 @@ class Editor {
             this._scheduleFenceHighlight(el);
           }
           return;
+        }
+      }
+      // Typora：光标在标题正文开头按 Backspace，只移除 ### 语法（降级为段落），
+      // 不删正文首字符；重新输入 ### + 空格会再次触发标题样式。
+      if (e.key === 'Backspace' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+          && el && el.dataset.type === 'heading_open') {
+        const sel = window.getSelection();
+        const h = el.querySelector('h1,h2,h3,h4,h5,h6');
+        if (sel && sel.isCollapsed && sel.rangeCount && h && h.contains(sel.anchorNode)) {
+          const prefix = document.createRange();
+          prefix.selectNodeContents(h);
+          prefix.setEnd(sel.anchorNode, sel.anchorOffset);
+          if (prefix.toString().replace(/\n/g, '') === '') {
+            e.preventDefault();
+            this._demoteHeadingAtStart(el);
+            return;
+          }
         }
       }
       // 跨块选区删除：浏览器对跨 contenteditable 块的选区执行原生删除时，
@@ -1866,8 +1898,9 @@ class Editor {
       const m = /^(#{1,6})\s+([\s\S]*)$/.exec(rawText);
       level = m ? m[1].length : 1;
       headingText = m ? m[2] : '';
-      // data-marker 由 CSS ::before 在聚焦时浅色显示；回车离开块后自动隐藏
-      html = '<h' + level + ' data-marker="' + '#'.repeat(level) + ' ">'
+      // 刚由 ### + 空格触发：块标记 data-heading-syntax，聚焦时显示浅灰 ###；
+      // 失焦后由 focusout 清除，切回 Typora 的 hN 徽标。
+      html = '<h' + level + ' data-marker="' + '#'.repeat(level) + ' " data-badge="h' + level + '">'
         + (headingText ? esc(headingText) : '<br>') + '</h' + level + '>';
     } else if (newType === 'fence_pending' || newType === 'math_pending') {
       // ``` / $$ 待确认态：浅色显示原始输入，回车才进入代码块 / 公式编辑态
@@ -1891,6 +1924,7 @@ class Editor {
     b.src = rawText;
     el.innerHTML = html;
     el.dataset.type = newType;
+    if (newType === 'heading_open') el.dataset.headingSyntax = '1';
     if (newType === 'fence') {
       const code = el.querySelector('pre > code');
       const pre = el.querySelector('pre');
@@ -1916,6 +1950,20 @@ class Editor {
     this._setCaret({ index: b.index, offset: caretOffset });
     this._recomputeSource();
     this._rebuildOutline();
+    return true;
+  }
+
+  /** Typora：标题正文开头按 Backspace，仅剥掉行首 # 语法并降级为段落，正文不动 */
+  _demoteHeadingAtStart(el) {
+    const idx = Number(el.dataset.index);
+    const b = this.blocks[idx];
+    if (!b || b.type !== 'heading_open') return false;
+    const m = /^#{1,6}[ \t]+/.exec(b.src || '');
+    if (!m) return false;
+    b.src = b.src.slice(m[0].length);
+    this._recomputeSource();
+    this.renderAll();
+    this._setCaret({ index: idx, offset: 0 });
     return true;
   }
 
@@ -2273,8 +2321,14 @@ class Editor {
       if (!keepPending && (rerender || (newType && newType !== b.type))) {
         // 块语义或 inline 渲染结果变了：整体重渲染并恢复光标
         const caret = this._getCaret();
+        const prevType = b.type;
         this.renderAll();
         if (caret) this._setCaret(caret);
+        // 输入 ### + 空格触发标题：进入浅灰 ### 语法态，失焦后由 focusout 切回 hN 徽标
+        if (newType === 'heading_open' && prevType !== 'heading_open') {
+          const created = this.blocks[b.index];
+          if (created && created.el) created.el.dataset.headingSyntax = '1';
+        }
         return;
       }
       b.headingText = b.type === 'heading_open' ? src.replace(/^#{1,6}\s+/, '') : '';
